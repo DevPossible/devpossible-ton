@@ -4,6 +4,16 @@ on:
   push:
     tags: ['v*.*.*']
   workflow_dispatch:
+    inputs:
+      source_run:
+        description: Original failed tag publication run ID
+        required: true
+        type: string
+      language:
+        description: Failed registry upload to retry
+        required: true
+        type: choice
+        options: [Rust, CSharp, JavaScript, Python]
 
 permissions:
   contents: read
@@ -14,11 +24,11 @@ concurrency:
 
 jobs:
   python-compatibility:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push'
     uses: ./.github/workflows/python-compatibility.yml
 
   verify:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.versions.outputs.version }}
@@ -74,28 +84,73 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
 
-  publish:
-    needs: [verify, python-compatibility]
+  recover:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      tag: ${{ steps.source.outputs.tag }}
+      languages: ${{ steps.source.outputs.languages }}
+    steps:
+      - name: Require a verified release with a failed upload
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+          LANGUAGE: ${{ inputs.language }}
+        run: |
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          [[ "$LANGUAGE" =~ ^(Rust|CSharp|JavaScript|Python)$ ]]
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN"
+          run=$(gh api "$api")
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .head_repository.full_name == $repo and .path == ".github/workflows/publish.yml" and
+            .event == "push" and .conclusion == "failure" and (.head_branch | startswith("v"))
+          ' <<< "$run"
+          gh api "$api/jobs?per_page=100" | jq -e --arg job "publish ($LANGUAGE)" '
+            any(.jobs[]; .name == "verify" and .conclusion == "success") and
+            any(.jobs[]; .name == $job and .conclusion == "failure")'
+          echo "sha=$(jq -r .head_sha <<< "$run")" >> "$GITHUB_OUTPUT"
+          echo "tag=$(jq -r .head_branch <<< "$run")" >> "$GITHUB_OUTPUT"
+          echo "languages=$(jq -cn --arg language "$LANGUAGE" '[$language]')" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: [verify, python-compatibility, recover]
+    if: >-
+      !cancelled() && (needs.recover.result == 'success' ||
+      (needs.verify.result == 'success' && needs.python-compatibility.result == 'success'))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    env:
+      RELEASE_SHA: ${{ needs.recover.outputs.sha || github.sha }}
+      RELEASE_TAG: ${{ needs.recover.outputs.tag || github.ref_name }}
     strategy:
       fail-fast: false
       matrix:
-        language: [CSharp, JavaScript, Python, Rust]
+        language: ${{ fromJSON(needs.recover.outputs.languages || '["CSharp","JavaScript","Python","Rust"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.RELEASE_SHA }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: ton-${{ github.sha }}
-          path: .dist/${{ github.sha }}/
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.source_run || github.run_id }}
+          name: ton-${{ env.RELEASE_SHA }}
+          path: .dist/${{ env.RELEASE_SHA }}/
       - name: Check the archives from the verification job
-        working-directory: .dist/${{ github.sha }}
+        working-directory: .dist/${{ env.RELEASE_SHA }}
         run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse "refs/tags/$GITHUB_REF_NAME^{commit}")" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$RELEASE_SHA"
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
           sha256sum --check --strict SHA256SUMS
       - uses: actions/setup-dotnet@v4
         if: matrix.language == 'CSharp'
@@ -132,14 +187,14 @@ jobs:
       - name: Confirm Cargo produces the verified crate before granting registry access
         if: matrix.language == 'Rust'
         env:
-          VERSION: ${{ needs.verify.outputs.version }}
-          RUST_VERSION: ${{ needs.verify.outputs.rust_version }}
+          RUST_VERSION: ${{ needs.verify.outputs.rust_version || 'stable' }}
         run: |
           rustup default "$RUST_VERSION"
-          cargo publish --dry-run --locked --registry crates-io --manifest-path src/Rust/Cargo.toml
-          crate="devpossible-ton-$VERSION.crate"
+          cargo package --locked --manifest-path src/Rust/Cargo.toml
+          crate="devpossible-ton-${RELEASE_TAG#v}.crate"
           target=$(cargo metadata --locked --no-deps --format-version 1 --manifest-path src/Rust/Cargo.toml | jq -r .target_directory)
-          cmp ".dist/$GITHUB_SHA/$crate" "$target/package/$crate"
+          cmp ".dist/$RELEASE_SHA/$crate" "$target/package/$crate"
+          cargo publish --dry-run --locked --registry crates-io --manifest-path src/Rust/Cargo.toml
       - name: Publish Rust crate
         if: matrix.language == 'Rust'
         env:
@@ -147,6 +202,7 @@ jobs:
         run: cargo publish --locked --registry crates-io --manifest-path src/Rust/Cargo.toml
 
   create-release:
+    if: github.event_name == 'push'
     needs: [verify, publish]
     runs-on: ubuntu-latest
     permissions:
