@@ -84,11 +84,14 @@ def test_invalid_schema_or_trailing_content_rejected(suffix):
 
 def test_special_keys_and_values_survive_both_styles():
     # @TestID: PRS-KEY-101 F-012-07, SER-COMPLEX-005, SER-VALID-001
+    literal_keys = ["@id", "@x", "enum", "enumSet", "ENUMSET", "TRUE", "FALSE", "Null", "UnDefined"]
     data = {
+        **dict.fromkeys(literal_keys, 42),
         "__proto__": {"id:name": 7},
         "001": [1, 2, {}, [], None],
         "a-b": "\b\f\n\r\t\"'\\",
         "Case": "💻",
+        "unicode_spaces": "\u00A0\n\u00A0",
         "_private": True,
         "null": "null",
         "": "empty",
@@ -97,7 +100,43 @@ def test_special_keys_and_values_survive_both_styles():
     doc = ton.parse("// LDL\n" + json.dumps(data))
     assert doc.to_json() == data
     for options in [ton.TonSerializeOptions.pretty(), ton.TonSerializeOptions.compact()]:
-        assert ton.parse(ton.serialize(doc, options)).to_json() == data
+        text = ton.serialize(doc, options)
+        quote = '"' if options.quote_style == "double" else "'"
+        for key in literal_keys:
+            assert f"{quote}{key}{quote} = " in text
+        assert ton.parse(text).to_json() == data
+
+
+def test_legacy_typed_objects_preserve_fields_and_reject_metadata_collisions():
+    # @TestID: PRS-DUP-101 F-012-02, PRS-KEY-101 F-012-07
+    doc = ton.parse("User{_instanceId=123}")
+    assert doc.to_json() == {"_className": "User", "_instanceId": 123}
+    assert ton.parse(ton.serialize(doc)).to_json() == doc.to_json()
+    for source in ["User{_className='evil'}", "User{(Other) x=1}", "User(1){_instanceId=2}"]:
+        with pytest.raises(ton.TonParseError, match="Duplicate"):
+            ton.parse(source)
+
+
+def test_schema_constraints_cannot_weaken_previous_rules_or_mismatch_the_type():
+    # @TestID: VAL-SCHEMA-101 F-012-04, VAL-BASIC-004, VAL-BASIC-007
+    for rule in ["number(min(3),min(1))", "number(min(3),range(1,10))", "number(minLength(2))"]:
+        doc = ton.parse("{a=2} #! {/a=" + rule + "}")
+        assert not ton.validate(doc).is_valid
+
+
+def test_formatter_equivalence_includes_comments_headers_schemas_and_types():
+    # @TestID: SER-COMMENT-101 F-012-03, VAL-SCHEMA-101 F-012-04, FMT-VALID-001
+    source = "// note\n#@ tonVersion = '1'\n{(ldl) id=1, alt=undefined} #! {(ldl) /id=int(required)}"
+    formatter = ton.TonFormatter()
+    assert formatter.validate(source, formatter.sorted(source))
+    for change in [
+        source.replace("// note", ""),
+        source.replace("tonVersion = '1'", "tonVersion = '2'"),
+        source.split("#!")[0],
+        source.replace("int(required)", "string(required)"),
+        source.replace("undefined", "null"),
+    ]:
+        assert not formatter.validate(source, change)
 
 
 def test_numeric_names_do_not_lose_leading_zeroes():

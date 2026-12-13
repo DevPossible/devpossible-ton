@@ -14,8 +14,8 @@ from ..models import TonDocument, TonObject, TonValue, TonArray, TonEnum, TonEnu
 from ..schema import TonSchemaDefinition
 from .ton_serialize_options import TonSerializeOptions, TonFormatStyle
 
-_KEY = re.compile(r"@?[A-Za-z_][A-Za-z_0-9]*|[0-9]+")
-_RESERVED = {"true", "false", "null", "undefined"}
+_KEY = re.compile(r"[A-Za-z_][A-Za-z_0-9]*|[0-9]+")
+_RESERVED = {"true", "false", "null", "undefined", "enum", "enumset"}
 _PREFIXES = {"string": "$", "number": "%", "boolean": "&", "date": "^"}
 
 
@@ -86,6 +86,7 @@ class TonSerializer:
             if (
                 self.options.use_multi_line_strings
                 and "\n" in value
+                and value.strip()
                 and value.count("\n") + 1 >= self.options.multi_line_string_threshold
                 and value == value.strip("\n")
                 and all(not line.startswith(" ") for line in value.split("\n"))
@@ -118,7 +119,7 @@ class TonSerializer:
         return "'" + escaped + "'"
 
     def _key(self, name: str) -> str:
-        if name not in _RESERVED and _KEY.fullmatch(name):
+        if _KEY.fullmatch(name) and name.lower() not in _RESERVED:
             return name
         if self.options.legacy_format and self.options.include_type_hints and ":" in name:
             return name

@@ -118,25 +118,35 @@ class TonValidator:
         schema: Dict[str, Any] = {"type": kind}
         if item_type:
             schema["items"] = {"type": item_type}
+        numbers = ("number", "integer", "int", "float")
         fields = {
-            ValidationRuleType.MIN_LENGTH: "minLength",
-            ValidationRuleType.MAX_LENGTH: "maxLength",
-            ValidationRuleType.MIN_COUNT: "minItems",
-            ValidationRuleType.MAX_COUNT: "maxItems",
-            ValidationRuleType.MIN: "minimum",
-            ValidationRuleType.MAX: "maximum",
-            ValidationRuleType.FORMAT: "format",
-            ValidationRuleType.PATTERN: "pattern",
+            ValidationRuleType.MIN_LENGTH: (("string",), ("minLength",)),
+            ValidationRuleType.MAX_LENGTH: (("string",), ("maxLength",)),
+            ValidationRuleType.MIN_COUNT: (("array",), ("minItems",)),
+            ValidationRuleType.MAX_COUNT: (("array",), ("maxItems",)),
+            ValidationRuleType.MIN: (numbers, ("minimum",)),
+            ValidationRuleType.MAX: (numbers, ("maximum",)),
+            ValidationRuleType.RANGE: (numbers, ("minimum", "maximum")),
+            ValidationRuleType.FORMAT: (("string",), ("format",)),
+            ValidationRuleType.PATTERN: (("string",), ("pattern",)),
         }
         for rule in prop.validations:
             parameters = rule.parameters or []
             if rule.rule_type in fields:
-                if len(parameters) != 1:
-                    raise TonValidationError("Expected one rule argument", prop.path)
-                schema[fields[rule.rule_type]] = parameters[0]
-            elif rule.rule_type == ValidationRuleType.RANGE:
-                schema["minimum"], schema["maximum"] = parameters
-            elif rule.rule_type == ValidationRuleType.UNIQUE:
+                types, keys = fields[rule.rule_type]
+                if kind not in types or len(parameters) != len(keys):
+                    raise TonValidationError("Invalid constraint for property type", prop.path)
+                for key, value in zip(keys, parameters):
+                    # All bounds apply, including overlapping range and min/max rules.
+                    if key in schema:
+                        if key.startswith("min"):
+                            value = max(schema[key], value)
+                        elif key.startswith("max"):
+                            value = min(schema[key], value)
+                        else:
+                            raise TonValidationError("Duplicate validation rule", prop.path)
+                    schema[key] = value
+            elif rule.rule_type == ValidationRuleType.UNIQUE and kind == "array":
                 schema["uniqueItems"] = True
             elif rule.rule_type not in (ValidationRuleType.REQUIRED, ValidationRuleType.NOT_NULL):
                 raise TonValidationError("Unsupported validation rule", prop.path)

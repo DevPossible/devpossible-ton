@@ -161,11 +161,16 @@ class TonParser:
         else:
             raise TonParseError(f"Unexpected token: {token.type}", token.line, token.column)
 
-    def _parse_object(self) -> TonObject:
+    def _parse_object(
+        self, class_name: Optional[str] = None, instance_count: Optional[int] = None
+    ) -> TonObject:
         """Parse an object."""
         self._consume(TokenType.LEFT_BRACE, "Expected {")
-        obj = TonObject()
+        obj = TonObject(class_name=class_name, instance_count=instance_count)
         if self._match(TokenType.LEFT_PAREN):
+            if class_name is not None:
+                token = self._previous()
+                raise TonParseError("Duplicate class name", token.line, token.column)
             obj.class_name = str(self._name().value)
             if self._match(TokenType.COLON):
                 obj.instance_count = self._instance_count()
@@ -272,11 +277,7 @@ class TonParser:
             instance_count = self._instance_count()
             self._consume(TokenType.RIGHT_PAREN, "Expected )")
 
-        obj = self._parse_object()
-        obj.class_name = class_name
-        obj.instance_count = instance_count
-
-        return obj
+        return self._parse_object(class_name, instance_count)
 
     def _instance_count(self) -> int:
         token = self._consume(TokenType.NUMBER, "Expected instance count")

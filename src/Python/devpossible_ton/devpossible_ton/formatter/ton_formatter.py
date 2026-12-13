@@ -31,13 +31,11 @@ class TonFormatter:
             original_doc = parser.parse(original)
             formatted_doc = parser.parse(formatted)
 
-            # Compare the JSON representations
-            import json
-
-            original_json = json.dumps(original_doc.to_json(), sort_keys=True)
-            formatted_json = json.dumps(formatted_doc.to_json(), sort_keys=True)
-
-            return original_json == formatted_json
+            # A JSON projection omits comments, schemas, headers and typed values.
+            options = TonSerializeOptions.compact()
+            options.sort_properties = True
+            serializer = TonSerializer(options)
+            return serializer.serialize(original_doc) == serializer.serialize(formatted_doc)
         except Exception:
             return False
 
