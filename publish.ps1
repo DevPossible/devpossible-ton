@@ -60,6 +60,9 @@ try {
     }
 
     $versions = & ./update-version.ps1 -Check
+    if (!$TestRepository -and !$DryRun) {
+        $versions = & ./scripts/Test-ReleaseTag.ps1 -Tag "v$($versions.Version)"
+    }
     $head = git rev-parse --verify HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Cannot identify the current commit.' }
     $changes = git status --porcelain

@@ -14,36 +14,50 @@ Run these commands in PowerShell 7 at the repository root. Use a clean checkout 
 
 Packaging builds, lints and runs the test suite. It produces a checksum manifest and versioned archives in `.dist/<full Git commit ID>/`. Output from a dirty smoke build is ineligible for release. The publisher selects the expected NuGet package, npm tarball, Python wheel and source archive by their exact names. Go and Rust distribution use separate processes.
 
-## Version changes
+## Conventional Commits and release versions
 
-See [Go and Rust releases](docs/native-releases.md) for the module tag, crate version, lockfiles and local rehearsals. The Go archive and Rust crate are exercised by fresh consumers during packaging. They use separate release procedures.
+[TON-8](https://devpossible.atlassian.net/browse/TON-8) connects the package version to Git history. Run `./initialize.ps1` to install the project hooks. The installer preserves custom hooks and saves the original AA-SDLC 0.6.0 hook when migrating it. CI independently checks non-merge commits. A valid message includes a type from `aa.config.yaml`, an optional scope, a description and a TON ticket. For example
 
-`version.json` separates `library_version` from the TON format's `ton_spec_version`. Only a release change should update the library version. On the release branch, use an explicit version or omit `-Version` to increment the patch number. Review the diff before committing.
+```text
+fix(parser): preserve quoted identifiers
+
+TON-3
+```
+
+Use a complete checkout with all tags. The calculator chooses the highest reachable root release tag and reads every non-merge commit after it. Go subdirectory tags are excluded. The strongest signal wins once per release.
+
+| Commit | Stable version change |
+| --- | --- |
+| `!` before the colon or a `BREAKING CHANGE:` or `BREAKING-CHANGE:` footer | Major |
+| `feat` | Minor |
+| `fix`, `perf` | Patch |
+| `build`, `ci`, `chore`, `docs`, `refactor`, `style`, `test` | No standalone release |
+
+The default channel follows the last release. Select `-Channel alpha`, `beta`, `rc` or `stable` explicitly to change it. After `v0.1.8`, a feature with `-Channel alpha` produces `0.2.0-alpha.1`. A subsequent fix produces `0.2.0-alpha.2`. Promote that line to `0.2.0-beta.1`, `0.2.0-rc.1` or `0.2.0` without another core bump. A stronger change can advance the target during a prerelease. Existing tags stay immutable.
+
+## Preparing a release
+
+Run the preview first. The following commands illustrate the first alpha from the previous stable tag.
 
 ```powershell
-./update-version.ps1 -Version 0.2.0
-./update-version.ps1 -Check -CompareTo 0.1.8
+$plan = ./scripts/Get-ReleaseVersion.ps1 -Channel alpha
+$plan | Select-Object BaseTag, Bump, Version, Tag
+$plan.Commits | Format-Table Ticket, Type, Breaking, Subject
+./update-version.ps1 -Channel alpha
+./update-version.ps1 -Check -FromCommits
 git diff
 ```
 
-The script updates the library version, the C# project and its README package reference, the npm manifest and lockfile through npm, and the Python package version in `setup.py`. The optional `-Commit` requires a clean index and clean version files. It commits only those six files and never pushes. The Python project gets its version from setup metadata. The checker leaves Python type-checker settings and the TON specification version untouched.
+The updater synchronizes `version.json`, the C# package and README, npm manifest and lock, Python setup, Rust manifest and both Cargo locks. It leaves the TON format version unchanged. Python uses PEP 440, e.g. `0.2.0a1`. The optional `-Version` asserts the calculated result. Use `-Commit -Ticket TON-8` with the applicable ticket to commit only the version files from a clean index. The updater never pushes or tags.
 
-| NuGet and npm | PyPI |
-| --- | --- |
-| `1.2.3-alpha` | `1.2.3a0` |
-| `1.2.3-beta.2` | `1.2.3b2` |
-| `1.2.3-rc.1` | `1.2.3rc1` |
-| `1.2.3` | `1.2.3` |
-
-The supported suffixes are `alpha`, `beta` and `rc`, optionally followed by a period and a positive integer. Builds and tests never increase a version.
+After committing, run `./pack.ps1` on the clean release candidate. Recheck the plan and the version, then create the approved annotated tag on that exact commit. Verify a tagged checkout using `./scripts/Test-ReleaseTag.ps1 -Tag $plan.Tag`. This excludes tags on the selected commit so the new tag cannot serve as its own baseline. See [native distribution](docs/native-releases.md) for Go and Rust.
 
 ## Workflow gates
 
-- `build.yml` runs repository checks on pushes and pull requests to `main` and `dev`.
-- Both build and publish call `python-compatibility.yml`. Python 3.8 through 3.11 must pass before the publishing job can upload anything. The full package build uses Python 3.12.
-- `version-check.yml` checks package metadata on every pull request to `main`. If the library version changed, it must exceed the base version. A separate copy exercises the version updater and prerelease conversion.
-- `publish.yml` runs on a push changing `version.json` on `main`. It requires an increase over the previous commit. A manual dispatch on `main` can constrain the expected version. It cannot override committed versions.
-- The first release job initializes the checkout and packages the tested commit without registry credentials. The second downloads the same artifacts, verifies checksums and runs Twine's strict metadata checks before uploading. The release job creates a GitHub release only after all three registries succeed. Versions beginning with `0.` or containing a prerelease label are marked as GitHub prereleases. npm uses the `next` tag for suffixed versions.
+- `build.yml` runs repository checks on pushes and pull requests to `main` and `dev`. `version-check.yml` checks history, validates package versions and runs isolated Git regression tests. A development branch can retain the last tagged version until the release is prepared.
+- `publish.yml` runs on a pushed root version tag or a manual dispatch against a tag. The commit must already be on `main`. Preserve release ancestry when merging. A squash or rebase changes the tested commit identity. Recalculate and retest if history changes.
+- The tag must agree with the calculated version and all package metadata. The workflow builds and checks the tagged commit once and passes those archives to the publishing job. Python 3.8 through 3.11 must pass alongside the full Python 3.12 build.
+- Uploads cover NuGet, npm and PyPI. npm uses `next` for prerelease versions. The GitHub release uses the existing tag after all three uploads succeed. Versions beginning with `0.` or containing a prerelease label are marked as GitHub prereleases.
 
 ## Credentials and recovery
 

@@ -2,14 +2,8 @@ name: Publish Packages
 
 on:
   push:
-    branches: [main]
-    paths: [version.json]
+    tags: ['v*.*.*']
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Expected version on main, or blank to use version.json'
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -20,11 +14,11 @@ concurrency:
 
 jobs:
   python-compatibility:
-    if: github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/python-compatibility.yml
 
   verify:
-    if: github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.versions.outputs.version }}
@@ -37,17 +31,10 @@ jobs:
       - name: Verify the selected release and all package versions
         id: versions
         shell: pwsh
-        env:
-          EXPECTED: ${{ inputs.version }}
-          BEFORE_SHA: ${{ github.event.before }}
         run: |
-          $options = @{Check = $true; Version = $env:EXPECTED}
-          if ($env:GITHUB_EVENT_NAME -eq 'push') {
-            $base = git show "${env:BEFORE_SHA}:version.json"
-            if ($LASTEXITCODE -ne 0) { throw 'Cannot read previous version.' }
-            $options.CompareTo = ($base | ConvertFrom-Json).library_version
-          }
-          $release = ./update-version.ps1 @options
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'Release tag must point to a commit on main.' }
+          $release = ./scripts/Test-ReleaseTag.ps1 -Tag $env:GITHUB_REF_NAME
           "version=$($release.Version)" >> $env:GITHUB_OUTPUT
           "python_version=$($release.PythonVersion)" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-dotnet@v4
@@ -87,6 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
@@ -130,4 +118,4 @@ jobs:
             "https://www.npmjs.com/package/@devpossible/ton/v/$env:VERSION"
             "https://pypi.org/project/devpossible-ton/$env:PYTHON_VERSION/"
           )
-          gh release create "v$env:VERSION" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Release $env:VERSION" --notes ($links -join [Environment]::NewLine) @flags
+          gh release create "v$env:VERSION" --verify-tag --repo $env:GITHUB_REPOSITORY --title "Release $env:VERSION" --notes ($links -join [Environment]::NewLine) @flags

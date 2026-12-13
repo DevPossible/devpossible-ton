@@ -2,7 +2,9 @@ name: Version Check
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, dev]
+  push:
+    branches: [main, dev]
 
 permissions:
   contents: read
@@ -10,51 +12,25 @@ permissions:
 jobs:
   check-version:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify manifests, lockfile and release increments
-        shell: pwsh
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          $base = git show "${env:BASE_SHA}:version.json"
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot read base version.' }
-          $previous = ($base | ConvertFrom-Json).library_version
-          $current = ./update-version.ps1 -Check
-          if ($current.Version -cne $previous) {
-            ./update-version.ps1 -Check -CompareTo $previous
-          }
       - uses: actions/setup-node@v4
         with:
           node-version: '22.x'
-      - name: Exercise version synchronization in an isolated copy
-        shell: pwsh
+      - name: Validate Conventional Commits and calculated package versions
         run: |
-          $scratch = Join-Path $env:RUNNER_TEMP 'ton-version-test'
-          foreach ($file in @(
-            'update-version.ps1', 'version.json',
-            'src/CSharp/DevPossible.Ton/DevPossible.Ton.csproj',
-            'src/CSharp/DevPossible.Ton/README.md',
-            'src/JavaScript/devpossible-ton/package.json',
-            'src/JavaScript/devpossible-ton/package-lock.json',
-            'src/Python/devpossible_ton/setup.py',
-            'src/Python/devpossible_ton/pyproject.toml'
-          )) {
-            $dest = Join-Path $scratch $file
-            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
-            Copy-Item -LiteralPath $file -Destination $dest
+          $plan = ./scripts/Get-ReleaseVersion.ps1
+          $current = ./update-version.ps1 -Check
+          Write-Host "Since $($plan.BaseTag) the highest change is $($plan.Bump). Default version $($plan.Version)."
+          # Feature branches can keep the last release version until a release is prepared.
+          if ("v$($current.Version)" -cne $plan.BaseTag) {
+            ./update-version.ps1 -Check -FromCommits
           }
-          Set-Location -LiteralPath $scratch
-          $config = 'src/Python/devpossible_ton/pyproject.toml'
-          $before = (Get-FileHash $config).Hash
-          ./update-version.ps1 -Version '1.0.0-beta.2'
-          $beta = ./update-version.ps1 -Check -CompareTo '1.0.0-alpha'
-          if ($beta.PythonVersion -cne '1.0.0b2') { throw 'Wrong Python prerelease version.' }
-          ./update-version.ps1 -Version '1.0.0'
-          ./update-version.ps1 -Check -CompareTo '1.0.0-beta.2'
-          ./update-version.ps1
-          ./update-version.ps1 -Check -Version '1.0.1'
-          if ((Get-FileHash $config).Hash -ne $before) { throw 'Python project settings changed.' }
+      - name: Test version selection and manifest synchronization in isolated Git history
+        run: ./tests/integration/Test-ReleaseVersion.ps1
