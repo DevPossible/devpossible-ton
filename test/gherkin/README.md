@@ -136,41 +136,11 @@ Scenario Outline: [Parameterized test]
     | ...   | ...      |
 ```
 
-## Running Tests
+## Running tests
 
-The specific method for running these tests depends on your implementation language and test framework. Common approaches include:
+Run `./test.ps1` from the repository root after `./initialize.ps1`. The offline check parses every Gherkin file and verifies page identity, checksum, IDs, ticket tags and steps. Unit and integration tests implement behavior in each runtime. The shared E2E suite checks the interchange contract across all 25 writer and reader pairs. Packaging tests the archives from outside the source tree.
 
-### JavaScript/TypeScript (Cucumber.js)
-```bash
-npm install --save-dev @cucumber/cucumber
-npx cucumber-js test/gherkin
-```
-
-### C# (SpecFlow)
-```bash
-dotnet add package SpecFlow
-dotnet test
-```
-
-### Python (Behave)
-```bash
-pip install behave
-behave test/gherkin
-```
-
-### Go (Godog)
-```bash
-go get github.com/cucumber/godog
-godog test/gherkin
-```
-
-## Conformance Levels
-
-Not all implementations may support every feature immediately. Consider these conformance levels:
-
-1. **Basic** - Lexer, Parser, basic Serializer
-2. **Standard** - Basic + Validator, Arrays, all data types
-3. **Complete** - All features including edge cases and performance
+See [scenario traceability](../../GHERKIN_TEST_MAPPING.md) to identify requirements that still need direct test references.
 
 ## Contributing
 
@@ -181,17 +151,6 @@ When adding new test cases:
 4. Include both positive and negative test cases
 5. After approval, pull and verify the feature. Reference both IDs in runtime tests. Syntax checks alone cannot prove runtime behavior.
 
-## Test Coverage
-
-These Gherkin files aim to provide comprehensive coverage of:
-- ✅ All TON data types
-- ✅ All syntax variations
-- ✅ Error conditions
-- ✅ Performance requirements
-- ✅ Edge cases
-- ✅ Round-trip fidelity
-- ✅ Schema validation
-- ✅ Format preservation
 
 ## Notes
 

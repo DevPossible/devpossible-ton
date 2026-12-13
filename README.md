@@ -1,19 +1,20 @@
-# DevPossible.Ton - Text Object Notation Library for .NET
+# TON libraries
 
-**Developed by DevPossible, LLC**
+Text Object Notation (TON) supports comments, typed values and embedded validation rules. See the [format specification](https://tonspec.com). These libraries are in alpha. The guides describe this checkout, which includes changes beyond the registry releases.
 
-[![NuGet Version](https://img.shields.io/nuget/v/DevPossible.Ton)](https://www.nuget.org/packages/DevPossible.Ton/)
-[![.NET 8.0](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com/download/dotnet/8.0)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![TON Spec](https://img.shields.io/badge/TON%20Spec-tonspec.com-green)](https://tonspec.com)
-[![Library Version](https://img.shields.io/badge/library-0.1.0-blue)](https://github.com/DevPossible/DevPossible.Ton/releases)
-[![TON Spec Version](https://img.shields.io/badge/TON%20Spec-1.0-green)](https://tonspec.com)
+| Runtime | Package or module | Reject duplicate keys for LDL |
+| --- | --- | --- |
+| [C#](src/CSharp/DevPossible.Ton/) | NuGet `DevPossible.Ton` | `TonParseOptions.Strict` |
+| [JavaScript and TypeScript](src/JavaScript/devpossible-ton/) | npm `@devpossible/ton` | `new TonParser({ strictDuplicateKeys: true })` |
+| [Python](src/Python/devpossible_ton/) | PyPI `devpossible-ton` | `TonParseOptions(strict_mode=True)` |
+| [Go](src/Go/) | `github.com/DevPossible/devpossible-ton/src/Go` | `ton.ParseOptions{Strict: true}` |
+| [Rust](src/Rust/) | crate `devpossible-ton` | `devpossible_ton::parse_strict` |
 
-> **⚠️ INITIAL DEVELOPMENT (0.x.x)** - This library is in active development. The TON file format specification is stable at version 1.0, but the library implementation is at version 0.1.0 and may undergo changes before reaching 1.0.0 stable release.
+Use the local path instructions for Go and Rust until the [native releases](docs/native-releases.md) are published. Default parsing retains the last duplicate value. Write TON assignments with `=`. Quoted JSON members using `:` are accepted for interchange.
 
-A robust .NET library for parsing, validating, and serializing TON (Text Object Notation) files. TON is a human-readable data format that combines the simplicity of JSON with advanced features like schema validation, type hints, enums, and hierarchical object structures.
+For edits, retain the parsed document, apply the edit and validate before serializing. Comments can move to the top in source order. A JSON projection can discard comments and schemas. Keep normative LDL rules in fields and expect edits to affect raw hashes. See the [alpha review](docs/review.md) for remaining differences.
 
-📚 **Full specification and documentation available at [tonspec.com](https://tonspec.com)**
+The API guide below covers .NET. The [build instructions](#building-from-source) apply to all five libraries.
 
 ## Table of Contents
 
@@ -505,7 +506,7 @@ TON supports multi-line string literals using triple quotes (`"""` or `'''`). Mu
 For detailed usage information and additional examples, please refer to:
 - **[Quick Start Examples](#quick-start)** above for basic usage in all three languages
 - **Sample Projects** in `src/CSharp/DevPossible.Ton.Samples/`, `src/JavaScript/devpossible-ton-samples/`, and `src/Python/devpossible_ton_samples/`
-- **Full API Documentation** at the [project wiki](https://github.com/DevPossible/DevPossible.Ton/wiki)
+- [C# project and examples](src/CSharp/)
 - **TON Specification** at [tonspec.com](https://tonspec.com)
 
 ### Key Capabilities
@@ -1043,99 +1044,24 @@ All implementations provide detailed error information including:
 
 ## Building from Source
 
-### Prerequisites
+Use PowerShell 7, .NET SDK 8, Node.js 22.13 or newer with npm, Python 3.12, Go 1.22 or newer and Rust 1.85 or newer with rustfmt and Clippy. From the repository root run
 
-- .NET SDK 8.0 or later
-- Visual Studio 2022 or VS Code (optional)
-
-### Build Steps
-
-```bash
-# Clone the repository
-git clone https://github.com/DevPossible/DevPossible.Ton.git
-cd DevPossible.Ton
-
-# Restore dependencies
-dotnet restore
-
-# Build the solution
-dotnet build
-
-# Run tests
-dotnet test
-
-# Create NuGet package
-dotnet pack -c Release
+```powershell
+./initialize.ps1
+./build.ps1 -Lint
+./test.ps1
+./scripts/Test-Conformance.ps1 -ExamplesPath ../LogicDefinitionLibrary/docs/examples
 ```
 
-### Publishing to NuGet
-
-```bash
-# Pack the library
-dotnet pack -c Release -p:PackageVersion=1.0.0
-
-# Push to NuGet
-dotnet nuget push ./src/CSharp/DevPossible.Ton/bin/Release/DevPossible.Ton.1.0.0.nupkg \
-    --api-key YOUR_API_KEY \
-    --source https://api.nuget.org/v3/index.json
-```
-
-### Project Structure
-
-The repository is organized as follows:
-
-```
-DevPossible.Ton/
-├── src/                           # Source code for all implementations
-│   ├── CSharp/                    # C#/.NET implementation
-│   │   ├── DevPossible.Ton/       # Main library
-│   │   ├── DevPossible.Ton.Tests/ # Test suite (160+ tests)
-│   │   └── DevPossible.Ton.Samples/ # Sample applications
-│   ├── JavaScript/                # JavaScript/TypeScript implementation
-│   │   ├── devpossible-ton/       # Main library
-│   │   └── devpossible-ton-samples/ # Sample applications
-│   └── Python/                    # Python implementation
-│       ├── devpossible_ton/       # Main library package
-│       └── devpossible_ton_samples/ # Sample applications
-├── doc-html/                      # HTML documentation website
-└── README.md                      # This file
-```
-
-### Development Configuration
-
-The C#/.NET project includes:
-- **DevPossible.Ton.csproj** - Main library project
-- **DevPossible.Ton.Tests.csproj** - Comprehensive test suite (160+ tests)
-- **DevPossible.Ton.Samples.csproj** - Sample applications and examples
+The final command adds the sibling LDL checkout to the built-in exchange fixtures. Omit it if LDL is unavailable. Use `./test.ps1 -Tier Integration` for just the integration suites. For full coverage reporting, install cargo-llvm-cov and run `./test.ps1 -Coverage`. Run `./pack.ps1` on a clean commit to check local package consumers and produce the archives and checksums in `.dist`. See [CI and delivery](CI-CD.md).
 
 ## Contributing
 
-We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details.
-
-### Running Tests
-
-```bash
-# Run all tests
-dotnet test
-
-# Run specific test categories
-dotnet test --filter Category=Parser
-dotnet test --filter Category=Serializer
-dotnet test --filter Category=Validator
-
-# Run with coverage
-dotnet test --collect:"XPlat Code Coverage"
-```
+Start with the [AA-SDLC project instructions](AGENTS.md) and [requirements workflow](test/gherkin/README.md). Link regression tests to the [scenario IDs](GHERKIN_TEST_MAPPING.md). Review changes against the other runtimes using the shared exchange suite.
 
 ## Examples
 
-Check out the [examples](examples/) directory for more comprehensive examples:
-
-- [Configuration Files](examples/configuration/)
-- [Data Serialization](examples/serialization/)
-- [Schema Validation](examples/validation/)
-- [Database Schemas](examples/database/)
-- [Game Data](examples/gamedata/)
+See the [C#](src/CSharp/DevPossible.Ton.Samples/), [JavaScript](src/JavaScript/devpossible-ton-samples/) and [Python](src/Python/devpossible_ton_samples/) samples and the [Go](src/Go/README.md) and [Rust](src/Rust/README.md) examples.
 
 ## License
 
@@ -1160,9 +1086,7 @@ See [ROADMAP.md](ROADMAP.md) for planned features and future development.
 - **Website**: [devpossible.com](https://www.devpossible.com)
 - **Email**: support@devpossible.com
 - **TON Specification**: [tonspec.com](https://tonspec.com) - Official TON file format specification
-- **API Documentation**: [Full API Documentation](https://github.com/DevPossible/DevPossible.Ton/wiki)
-- **Issues**: [GitHub Issues](https://github.com/DevPossible/DevPossible.Ton/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/DevPossible/DevPossible.Ton/discussions)
+- [Project issues](https://github.com/DevPossible/devpossible-ton/issues)
 
 ---
 

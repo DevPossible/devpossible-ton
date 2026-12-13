@@ -16,6 +16,8 @@ Packaging builds, lints and runs the test suite. It produces a checksum manifest
 
 ## Version changes
 
+See [Go and Rust releases](docs/native-releases.md) for the module tag, crate version, lockfiles and local rehearsals. The Go archive and Rust crate are exercised by fresh consumers during packaging. They use separate release procedures.
+
 `version.json` separates `library_version` from the TON format's `ton_spec_version`. Only a release change should update the library version. On the release branch, use an explicit version or omit `-Version` to increment the patch number. Review the diff before committing.
 
 ```powershell
@@ -38,6 +40,7 @@ The supported suffixes are `alpha`, `beta` and `rc`, optionally followed by a pe
 ## Workflow gates
 
 - `build.yml` runs repository checks on pushes and pull requests to `main` and `dev`.
+- Both build and publish call `python-compatibility.yml`. Python 3.8 through 3.11 must pass before the publishing job can upload anything. The full package build uses Python 3.12.
 - `version-check.yml` checks package metadata on every pull request to `main`. If the library version changed, it must exceed the base version. A separate copy exercises the version updater and prerelease conversion.
 - `publish.yml` runs on a push changing `version.json` on `main`. It requires an increase over the previous commit. A manual dispatch on `main` can constrain the expected version. It cannot override committed versions.
 - The first release job initializes the checkout and packages the tested commit without registry credentials. The second downloads the same artifacts, verifies checksums and runs Twine's strict metadata checks before uploading. The release job creates a GitHub release only after all three registries succeed. Versions beginning with `0.` or containing a prerelease label are marked as GitHub prereleases. npm uses the `next` tag for suffixed versions.

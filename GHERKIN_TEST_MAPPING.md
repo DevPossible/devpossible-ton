@@ -1,99 +1,30 @@
-# Gherkin to Test File Mapping
+# Scenario traceability
 
-This document maps Gherkin feature files to their corresponding test implementations across all languages.
+[Confluence Requirements](https://devpossible.atlassian.net/wiki/spaces/TF/pages/65962011) owns the feature definitions. The [AA-SDLC adapter](test/gherkin/README.md) pulls approved scenarios into `test/gherkin`. Each scenario has a Jira ticket, an AA ID and a legacy TestID. Keep both IDs beside the corresponding assertion.
 
-## Feature to Test Mapping
+## Inspect the mapping
 
-| Gherkin Feature | C# Test File | JavaScript Test File | Python Test File |
-|-----------------|--------------|----------------------|------------------|
-| `arrays.feature` | `ArrayTests.cs` | `ArrayTests.test.ts` | `test_arrays.py` |
-| `edge-cases.feature` | `EdgeCaseTests.cs` | `EdgeCaseTests.test.ts` | `test_edge_cases.py` |
-| `formatter.feature` | `TonFormatterTests.cs` | `TonFormatter.test.ts` | `test_formatter.py` |
-| `integration.feature` | `IntegrationTests.cs` | `Integration.test.ts` | `test_integration.py` |
-| `lexer.feature` | `TonLexerTests.cs` | `TonLexer.test.ts` | `test_lexer.py` |
-| `multiline-strings.feature` | `MultiLineStringTests.cs` | `MultiLineString.test.ts` | `test_multiline_strings.py` |
-| `numeric-properties.feature` | `NumericPropertyTests.cs` | `NumericPropertyTests.test.ts` | `test_numeric_properties.py` |
-| `parser.feature` | `TonParserTests.cs` | `TonParser.test.ts` | `test_parser.py` |
-| `performance.feature` | `PerformanceTests.cs` | `PerformanceTests.test.ts` | `test_performance.py` |
-| `serializer.feature` | `TonSerializerTests.cs` | `TonSerializer.test.ts` | `test_serializer.py` |
-| `validator.feature` | `TonValidatorTests.cs` | `TonValidator.test.ts` | `test_validator.py` |
+After initialization, run the following from the repository root with the repository Python environment. On Linux and macOS use `.venv/bin/python`.
 
-## Additional Test Files (Not Gherkin-Driven)
-
-Some test files exist for specific implementation details:
-- `PathBasedSchemaTests.cs/.test.ts` - Path-based schema validation
-- `MultiLineStringIntegrationTests.cs` - Additional multi-line integration tests
-
-## Test Implementation Guidelines
-
-1. **Read the Gherkin file first** - Located in `/test/gherkin/`
-2. **Map scenarios to test methods** - Each scenario becomes one or more test cases
-3. **Maintain Given-When-Then structure** in test implementation
-4. **Use exact values from Gherkin** - Don't change test data
-5. **Implement all scenarios** - No cherry-picking
-
-## Example Mapping
-
-### Gherkin Scenario (from `arrays.feature`):
-```gherkin
-Scenario: Parse simple array
-  Given I have a TON string "[1, 2, 3]"
-  When I parse the string
-  Then I should get an array with 3 elements
-  And the elements should be [1, 2, 3]
+```powershell
+./scripts/Test-Requirements.ps1
+.venv/Scripts/python.exe tests/integration/trace_scenarios.py
+.venv/Scripts/python.exe tests/integration/trace_scenarios.py --missing
+rg -n 'PRS-DUP-101|F-012-02' test/gherkin src tests
 ```
 
-### C# Test Implementation:
-```csharp
-[Fact]
-public void Should_Parse_Simple_Array()
-{
-    // Given
-    var tonString = "[1, 2, 3]";
+The report counts each scenario once per suite when the test source mentions either identifier. The Any column counts the union. The shared column scans the exchange driver. A reference makes a test discoverable. It cannot prove that every step executes or passes. Missing IDs may indicate unlinked tests, unsupported features or gaps in assertions.
 
-    // When
-    var result = parser.Parse(tonString);
+## Cross-language conformance
 
-    // Then
-    result.Should().BeOfType<TonArray>();
-    result.Count.Should().Be(3);
-    result[0].Should().Be(1);
-    result[1].Should().Be(2);
-    result[2].Should().Be(3);
-}
-```
+| AA ID | TestID | Verification |
+| --- | --- | --- |
+| F-012-01 | PRS-SYNTAX-101 | Parse equals and JSON members, then check canonical writes |
+| F-012-02 | PRS-DUP-101 | Reject duplicate keys in strict mode and distinguish nested scopes |
+| F-012-03 | SER-COMMENT-101 | Edit an ID, serialize, reparse and check comment order |
+| F-012-04 | VAL-SCHEMA-101 | Validate wrong, missing and correct values against one-line and multiline schemas |
+| F-012-05 | INT-PACKAGE-101 | Import local packages and run public API calls |
+| F-012-06 | PRS-ERROR-101 | Reject malformed schema syntax and trailing tokens |
+| F-012-07 | PRS-KEY-101 | Preserve quoted, reserved, numeric-looking and prototype-like names |
 
-### JavaScript Test Implementation:
-```javascript
-test('should parse simple array', () => {
-    // Given
-    const tonString = '[1, 2, 3]';
-
-    // When
-    const result = parser.parse(tonString);
-
-    // Then
-    expect(result).toBeInstanceOf(TonArray);
-    expect(result.length).toBe(3);
-    expect(result[0]).toBe(1);
-    expect(result[1]).toBe(2);
-    expect(result[2]).toBe(3);
-});
-```
-
-## Validation Checklist
-
-When implementing tests from Gherkin:
-- [ ] All scenarios from feature file are implemented
-- [ ] Test names reflect scenario names
-- [ ] Given-When-Then structure is maintained
-- [ ] All assertions from Gherkin are included
-- [ ] Test data matches exactly
-- [ ] Edge cases are covered
-- [ ] Performance requirements are tested (if specified)
-
----
-
-**Remember: The Gherkin files are the source of truth for test requirements.**
-
-**© 2024 DevPossible, LLC. All rights reserved.**
+[Exchange fixtures](tests/e2e/exchange.py) compare each public reader against independently expected values. [JavaScript package consumers](src/JavaScript/devpossible-ton/tests/package.mjs) exercise ESM, CommonJS and TypeScript. The [archive checks](scripts/Test-NativePackages.ps1) exercise NuGet, the Python wheel, the Go module and the Rust crate. Run `./pack.ps1` on a clean commit for all checks. See the [review](docs/review.md) for known gaps.
