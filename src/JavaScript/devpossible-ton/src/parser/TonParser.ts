@@ -117,9 +117,10 @@ export class TonParser {
     while (!this.check(TokenType.RightBrace)) {
       let path = '';
       do {
+        while (this.check(TokenType.SchemaWildcard)) path += this.advance().value;
         this.consume(TokenType.Slash, 'Expected schema path');
         path += '/' + this.readSchemaName(true);
-      } while (this.check(TokenType.Slash));
+      } while (this.check(TokenType.Slash) || this.check(TokenType.SchemaWildcard));
       if (schema.properties?.[path]) {
         throw new TonParseError('Duplicate schema path ' + path, this.peek().line, this.peek().column);
       }
@@ -132,10 +133,11 @@ export class TonParser {
       const property = new TonPropertySchema(path, type);
       if (this.check(TokenType.LeftParen)) {
         this.advance();
-        this.parseConstraint(property);
+        const seen = new Set<string>();
+        this.parseConstraint(property, seen);
         while (this.check(TokenType.Comma)) {
           this.advance();
-          this.parseConstraint(property);
+          this.parseConstraint(property, seen);
         }
         this.consume(TokenType.RightParen, 'Expected ) after constraints');
       }
@@ -147,8 +149,15 @@ export class TonParser {
     schemas.addSchema(name, schema);
   }
 
-  private parseConstraint(property: TonPropertySchema): void {
+  private parseConstraint(property: TonPropertySchema, seen: Set<string>): void {
     const token = this.consume(TokenType.Identifier, 'Expected a schema constraint');
+    // A range assigns both bounds, so a second min or max would overwrite it.
+    for (const key of token.value === 'range' ? ['min', 'max'] : [token.value]) {
+      if (seen.has(key)) {
+        throw new TonParseError('Duplicate schema constraint: ' + key, token.line, token.column);
+      }
+      seen.add(key);
+    }
     switch (token.value) {
       case 'required':
         property.required = true;
@@ -404,6 +413,7 @@ export class TonParser {
       } else {
         name = nameToken.raw ?? String(nameToken.value);
       }
+      if (hasAtPrefix) name = '@' + name;
       if (this.options.strictDuplicateKeys && obj.has(name)) {
         throw new TonParseError("Duplicate property '" + name + "'", nameToken.line, nameToken.column);
       }

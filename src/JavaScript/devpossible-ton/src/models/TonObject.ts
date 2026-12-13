@@ -53,10 +53,10 @@ export class TonObject {
   }
 
   /**
-   * Alias for get() - for compatibility with tests
+   * Older callers omit a leading @. Always prefer an exact match.
    */
   public getProperty(key: string): any {
-    return this.get(key);
+    return this.get(this.has(key) || key.startsWith('@') ? key : '@' + key);
   }
 
   /**

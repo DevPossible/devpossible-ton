@@ -2,6 +2,50 @@ import { TonParser } from '../../src/parser/TonParser';
 import { TonValidator } from '../../src/validator/TonValidator';
 
 describe('PathBasedSchemaTests', () => {
+    // @TestID: VAL-COMPLEX-005 F-011-21
+    test('embedded wildcard validates every named server and reports the failing path', () => {
+        const schema = '#! {(Config) /* service limits */ /servers/*/port = int(required, range(1, 65535))}';
+        const parser = new TonParser();
+        const validator = new TonValidator();
+        const good = '{(Config) servers = {primary = {port = 8080}, backup = {port = 8081}}}';
+        expect(validator.validate(parser.parse(good + schema)).valid).toBe(true);
+        const bad = '{(Config) servers = {primary = {port = 0}, backup = {}, other = {port = 80}}}';
+        const result = validator.validate(parser.parse(bad + schema));
+        expect(result.errors.map(error => error.path)).toEqual([
+            '/servers/primary/port', '/servers/backup/port'
+        ]);
+    });
+
+    test('embedded wildcard checks array constraints and works with comments disabled', () => {
+        const parser = new TonParser({ allowComments: false });
+        const doc = parser.parse('{servers = [{ports = [1]}, {ports = [2, 2]}]}' +
+            '#! {/servers/*/ports = array:int(unique)}');
+        expect(new TonValidator().validate(doc).errors.map(error => error.path))
+            .toEqual(['/servers/1/ports']);
+        expect(() => parser.parse('{} #! {/* disabled */ /id = int}')).toThrow(/comments are disabled/i);
+        expect(() => parser.parse('{/*/port = 2}')).toThrow(/comments are disabled/i);
+    });
+
+    test('nested wildcards retain literal keys and report missing or scalar containers', () => {
+        const schema = '#! {/sites/*/*/port = int(required)}';
+        const parser = new TonParser();
+        const validator = new TonValidator();
+        const source = '{sites = {"a/b" = [{port = 1}, {}], other = 42}}';
+        const { errors } = validator.validate(parser.parse(source + schema));
+        expect(errors.map(error => error.path)).toEqual(['/sites/a/b/1/port', '/sites/other']);
+        expect(validator.validate(parser.parse('{}' + schema)).valid).toBe(false);
+        expect(validator.validate(parser.parse('{} #! {/sites/*/port = int}')).valid).toBe(true);
+    });
+
+    // @TestID: PRS-ERROR-101 F-012-06
+    test.each([
+        'min(3), min(1)', 'max(1), range(0, 3)', 'range(1, 2), min(0)',
+        'minLength(3), minLength(1)', 'unique, unique', 'required, required'
+    ])('rejects duplicate embedded constraints instead of overwriting them: %s', rules => {
+        const input = '{id = 2} #! {/id = number(' + rules + ')}';
+        expect(() => new TonParser().parse(input)).toThrow(/duplicate schema constraint/i);
+    });
+
     test('should validate deep nested path properties', () => {
         // Arrange
         const parser = new TonParser();

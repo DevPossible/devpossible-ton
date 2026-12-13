@@ -32,6 +32,7 @@ export enum TokenType {
   Pipe = 'PIPE',
   AtSign = 'AT_SIGN',
   Slash = 'SLASH',
+  SchemaWildcard = 'SCHEMA_WILDCARD',
 
   // Type Hints
   StringHint = 'STRING_HINT',     // $
@@ -134,6 +135,11 @@ export class TonLexer {
         return this.consumeChar(TokenType.Identifier); // Handle # for instance counts
       case '@': return this.consumeChar(TokenType.AtSign);
       case '/':
+        if (this.isSchemaWildcard()) {
+          this.advance();
+          this.advance();
+          return this.createToken(TokenType.SchemaWildcard, '/*');
+        }
         // Only return Slash token if not followed by / or * (comments are handled in skipWhitespaceAndComments)
         if (this.peek(1) !== '/' && this.peek(1) !== '*') {
           return this.consumeChar(TokenType.Slash);
@@ -233,7 +239,8 @@ export class TonLexer {
         };
       }
 
-      value += this.advance();
+      const ch = this.advance();
+      value += ch === '\\' ? this.scanEscapeSequence() : ch;
     }
 
     throw new TonParseError(`Unterminated triple-quoted string`, this.line, this.column);
@@ -343,7 +350,8 @@ export class TonLexer {
         };
       }
 
-      value += this.advance();
+      const ch = this.advance();
+      value += ch === '\\' ? this.scanEscapeSequence() : ch;
     }
 
     throw new TonParseError(`Unterminated triple-quoted string`, startLine, startColumn);
@@ -635,6 +643,11 @@ export class TonLexer {
     }
   }
 
+  private isSchemaWildcard(): boolean {
+    // Only in a schema can /*/ introduce a wildcard path component.
+    return this.schemaStart !== undefined && this.input.startsWith('/*/', this.position);
+  }
+
   private skipWhitespaceAndComments(): void {
     while (!this.isAtEnd()) {
       const char = this.peek();
@@ -642,6 +655,7 @@ export class TonLexer {
       if (/\s/.test(char)) {
         this.advance();
       } else if (char === '/' && (this.peek(1) === '/' || this.peek(1) === '*')) {
+        if (this.isSchemaWildcard()) break;
         if (!this.allowComments) {
           throw new TonParseError('Comments are disabled', this.line, this.column);
         }

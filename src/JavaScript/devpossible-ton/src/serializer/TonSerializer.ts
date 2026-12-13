@@ -181,6 +181,9 @@ export class TonSerializer {
    * Serializes a property name
    */
   private serializePropertyName(name: string): string {
+    if (/^@?(true|false|null|undefined|enum|enumset)$/i.test(name)) {
+      return this.quoteString(name);
+    }
     // Check if it has a type annotation (name:type format)
     const typeAnnotationMatch = name.match(/^([a-zA-Z_][a-zA-Z0-9_]*):([a-zA-Z_][a-zA-Z0-9_]*)$/);
     if (this.defaultOptions.includeTypeHints && typeAnnotationMatch) {
@@ -188,7 +191,7 @@ export class TonSerializer {
     }
 
     // Check if it's a valid identifier
-    if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) || /^(0|[1-9][0-9]*)(\.[0-9]+)?$/.test(name)) {
+    if (/^@?[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) || /^(0|[1-9][0-9]*)$/.test(name)) {
       return name;
     }
     // Otherwise quote it
@@ -322,7 +325,7 @@ export class TonSerializer {
         return value.toString();
       }
       // Use exponential notation for very large/small numbers
-      if (Math.abs(value) >= 1e21 || (Math.abs(value) < 1e-6 && value !== 0)) {
+      if (Math.abs(value) > Number.MAX_SAFE_INTEGER || (Math.abs(value) < 1e-6 && value !== 0)) {
         return value.toExponential();
       }
       return value.toString();
@@ -361,22 +364,19 @@ export class TonSerializer {
    */
   private quoteString(str: string): string {
     const quote = this.defaultOptions.quoteStyle === 'single' ? "'" : '"';
-    const escaped = str
-      .replace(/\\/g, '\\\\')
-      .replace(new RegExp(quote, 'g'), '\\' + quote)
-      .replace(/\n/g, '\\n')
-      .replace(/\r/g, '\\r')
-      .replace(/\t/g, '\\t');
+    const escaped = JSON.stringify(str).slice(1, -1);
 
     // Check if it's a multiline string
     if (this.defaultOptions.useMultiLineStrings && str.includes('\n') &&
-        !str.includes('"""') && !str.endsWith('"') && !/^\s|\n\s*$/.test(str) &&
+        !Array.from(str).some(ch => ch < ' ' && ch !== '\n') &&
+        !str.includes('"""') && !str.endsWith('"') && !/^\s|\n\s*$|[\\\r]/.test(str) &&
         this.defaultOptions.formatStyle === TonFormatStyle.Pretty) {
       // Use triple quotes for multiline
       return `"""${str}"""`;
     }
 
-    return quote + escaped + quote;
+    const content = quote === "'" ? escaped.replace(/\\"/g, '"').replace(/'/g, "\\'") : escaped;
+    return quote + content + quote;
   }
 
   /**

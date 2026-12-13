@@ -84,7 +84,7 @@ export class TonFormatter {
       const formattedJson = JSON.stringify(formattedDoc.toJSON());
 
       return originalJson === formattedJson;
-    } catch (error) {
+    } catch {
       return false;
     }
   }

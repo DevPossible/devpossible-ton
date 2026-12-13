@@ -397,10 +397,10 @@ Line 3
             // Indentation might be preserved or normalized depending on implementation
         });
 
-        test('should handle edge cases with triple quotes in content', () => {
+        // @TestID: MLS-COMPLEX-003 (F-006-07) Escape sequences are processed in multiline values.
+        test('decodes escaped quotes without ending the triple-quoted string', () => {
             // Arrange
             const parser = new TonParser();
-            // Using more than 3 quotes or escaping might be needed
             const content = `{
                 example = """This text mentions \\"\\"\\" but doesn't end the string"""
             }`;
@@ -410,7 +410,9 @@ Line 3
             const example = document.asObject()?.get('example')?.toString();
 
             // Assert
-            expect(example).toContain('\\"\\"\\"'); // Escaped quotes remain escaped in the parsed value
+            expect(example).toBe('This text mentions """ but doesn\'t end the string');
+            const serialized = new TonSerializer().serialize(document);
+            expect(parser.parse(serialized).toJSON()).toEqual({ example });
         });
     });
 });

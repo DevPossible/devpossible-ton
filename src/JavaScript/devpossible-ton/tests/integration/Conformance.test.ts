@@ -4,6 +4,22 @@ import {
 } from '../../src';
 
 describe('TON interoperability', () => {
+  // @TestID: MLS-COMPLEX-003 (F-006-07), PRS-KEY-101 (F-012-07)
+  test('exchanges escaped multiline text, reserved keys and large exponents', () => {
+    for (const fence of ['"""', "'''"]) {
+      expect(parse('{text = ' + fence + 'a\n\\\\foo\\t\\u0041' + fence + '}'))
+        .toEqual({ text: 'a\n\\foo\tA' });
+    }
+    const fields = { true: 1, null: 'x', undefined: 2, text: 'a\n\\foo', big: 1e20,
+      '123.5': 'A\b\fB\n\u0001', quotes: "'\\\"" };
+    const output = stringify(fields, true);
+    expect(output).toMatch(/['"]true['"] = 1/);
+    expect(output).toContain('1e+20');
+    expect(output).toMatch(/['"]123\.5['"] = /);
+    expect(output).toContain('A\\b\\fB\\n\\u0001');
+    expect(parse(output)).toEqual(fields);
+  });
+
   // @TestID: PRS-SYNTAX-101 (F-012-01)
   test.each(['{id = "tie"}', '{"id": "tie"}'])('writes equals for %s', input => {
     const value = parse(input);
@@ -20,7 +36,12 @@ describe('TON interoperability', () => {
     const strict = new TonParser({ strictDuplicateKeys: true });
     const source = '{child = [{id = 1,\n "\\u0069d": 2}]}';
     expect(() => strict.parse(source)).toThrow(/line 2, column 2: Duplicate property.*id/);
-    expect(() => strict.parse('{@id = 1, id = 2}')).toThrow(/Duplicate property/);
+    expect(() => strict.parse('{@id = 1, "@id" = 2}')).toThrow(/Duplicate property/);
+    // @TestID: PRS-BASIC-015 (F-008-18)
+    expect(strict.parse('{@id = 1, id = 2}').toJSON()).toEqual({ '@id': 1, id: 2 });
+    expect(parse('{@metadata = "test"}')).toEqual({ '@metadata': 'test' });
+    // @TestID: SER-BASIC-014 (F-010-18)
+    expect(stringify({ '@metadata': 'test' }, false)).toContain('@metadata = ');
     expect(strict.parse('[{id=1},{id=2}]').toJSON()).toEqual([{ id: 1 }, { id: 2 }]);
     expect(parse(source)).toEqual({ child: [{ id: 2 }] });
   });

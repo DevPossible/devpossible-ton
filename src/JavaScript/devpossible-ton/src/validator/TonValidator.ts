@@ -86,7 +86,7 @@ export class TonValidator {
     const definition = schemas.getSchema(className ?? '') ?? schemas.getSchema('');
     for (const [path, property] of Object.entries(definition?.properties ?? {})) {
       const [type, subtype] = property.type?.split(':') ?? [];
-      const rule: SchemaRule = { ...property, type };
+      let rule: SchemaRule = { ...property, type };
       const constraints = property.getValidations();
       for (const constraint of constraints) {
         switch (constraint.type) {
@@ -102,7 +102,7 @@ export class TonValidator {
       }
       if (type === 'array' && subtype) {
         const { required, ...item } = rule;
-        this.validatePath(obj, path, { type, required, items: { ...item, type: subtype } });
+        rule = { type, required, items: { ...item, type: subtype } };
       } else {
         if ((type === 'enum' || type === 'enumSet') && subtype) {
           const values = schemas.getEnum(subtype)?.values;
@@ -117,11 +117,38 @@ export class TonValidator {
             rule.enum = values;
           }
         }
-        this.validatePath(obj, path, rule);
       }
-      const value = this.getValueAtPath(obj, path);
-      const array = value instanceof TonArray ? value.items : Array.isArray(value) ? value : undefined;
-      for (const constraint of constraints) this.applyValidationRule(path, value, constraint, array);
+      for (const [location, value] of this.schemaMatches(obj, path)) {
+        this.validateValue(value, location, rule);
+        const array = value instanceof TonArray ? value.items : Array.isArray(value) ? value : undefined;
+        for (const constraint of constraints) this.applyValidationRule(location, value, constraint, array);
+      }
+    }
+  }
+
+  /** Expand wildcard components without reinterpreting object keys as paths. */
+  private *schemaMatches(obj: any, path: string, base = ''): Generator<[string, any]> {
+    const wildcard = path.indexOf('/*/');
+    if (wildcard < 0) {
+      yield [base + path, this.getValueAtPath(obj, path)];
+      return;
+    }
+    const prefix = path.slice(0, wildcard);
+    const container = this.getValueAtPath(obj, prefix);
+    if (container == null) {
+      yield [base + prefix || '/', undefined];
+      return;
+    }
+    if (typeof container !== 'object') {
+      this.addError(base + prefix || '/', 'Expected object or array at wildcard', container, 'type');
+      return;
+    }
+    const keys = container instanceof TonObject ? container.keys()
+      : Object.keys(container instanceof TonArray ? container.items : container);
+    const suffix = path.slice(wildcard + 2);
+    for (const key of keys) {
+      const child = this.getProperty(container, key);
+      yield* this.schemaMatches(child, suffix, base + prefix + '/' + key);
     }
   }
 
@@ -424,7 +451,7 @@ export class TonValidator {
   private getProperty(obj: any, property: string): any {
     if (obj instanceof TonValue) obj = obj.value;
     if (obj instanceof TonArray) obj = obj.items;
-    const value = obj instanceof TonObject ? obj.get(property)
+    const value = obj instanceof TonObject ? obj.getProperty(property)
       : obj != null && Object.prototype.hasOwnProperty.call(obj, property) ? obj[property] : undefined;
     return value instanceof TonValue ? value.value : value;
   }
