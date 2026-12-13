@@ -48,17 +48,12 @@ export class TonFormatter {
     const parser = new TonParser();
     const document = parser.parse(content);
 
-    // If we need to preserve comments, we need a different approach
-    if (this.options.preserveComments) {
-      return this.formatWithComments(content);
-    }
-
-    // Use the serializer to format
     const serializeOptions: TonSerializeOptions = {
       formatStyle: this.options.style,
       indentSize: this.options.indentSize,
       indentChar: this.options.indentChar,
       sortProperties: this.options.sortProperties,
+      preserveComments: this.options.preserveComments,
       trailingCommas: this.options.trailingCommas,
       quoteStyle: this.options.quoteStyle,
       lineEnding: this.options.lineEnding,
@@ -73,83 +68,6 @@ export class TonFormatter {
 
     const serializer = new TonSerializer(serializeOptions);
     return serializer.serialize(document);
-  }
-
-  /**
-   * Formats TON content while preserving comments
-   */
-  private formatWithComments(content: string): string {
-    // This is a simplified version - a full implementation would need
-    // to track comment positions and reinsert them appropriately
-    const lines = content.split(/\r?\n/);
-    const formatted: string[] = [];
-    let depth = 0;
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-
-      // Skip empty lines
-      if (!trimmed) {
-        if (this.options.style === TonFormatStyle.Pretty) {
-          formatted.push('');
-        }
-        continue;
-      }
-
-      // Handle comments
-      if (trimmed.startsWith('//')) {
-        formatted.push(this.getIndent(depth) + trimmed);
-        continue;
-      }
-
-      // Handle block comments
-      if (trimmed.startsWith('/*')) {
-        formatted.push(this.getIndent(depth) + trimmed);
-        continue;
-      }
-
-      // Adjust depth for braces
-      const openBraces = (trimmed.match(/\{/g) || []).length;
-      const closeBraces = (trimmed.match(/\}/g) || []).length;
-      const openBrackets = (trimmed.match(/\[/g) || []).length;
-      const closeBrackets = (trimmed.match(/\]/g) || []).length;
-
-      const depthBefore = depth;
-      depth += openBraces + openBrackets;
-      depth -= closeBraces + closeBrackets;
-
-      // Use appropriate indentation
-      const currentIndent = closeBraces > 0 || closeBrackets > 0 ?
-        Math.min(depthBefore, depth) : depthBefore;
-
-      if (this.options.style === TonFormatStyle.Pretty) {
-        formatted.push(this.getIndent(currentIndent) + trimmed);
-      } else {
-        // Compact style - join lines
-        if (formatted.length > 0 && !trimmed.startsWith('#')) {
-          const last = formatted[formatted.length - 1];
-          if (!last.endsWith('{') && !last.endsWith('[')) {
-            formatted[formatted.length - 1] = last + ' ' + trimmed;
-          } else {
-            formatted[formatted.length - 1] = last + trimmed;
-          }
-        } else {
-          formatted.push(trimmed);
-        }
-      }
-    }
-
-    return formatted.join(this.options.lineEnding);
-  }
-
-  /**
-   * Gets indentation string for a given depth
-   */
-  private getIndent(depth: number): string {
-    if (this.options.style === TonFormatStyle.Compact) {
-      return '';
-    }
-    return (this.options.indentChar || ' ').repeat((this.options.indentSize || 4) * depth);
   }
 
   /**
@@ -181,8 +99,7 @@ export namespace TonFormatter {
    */
   export function formatString(content: string, style?: TonFormatStyle): string {
     const formatter = new TonFormatter({
-      style: style || TonFormatStyle.Pretty,
-      preserveComments: false // Disable comment preservation for clean serialization
+      style: style || TonFormatStyle.Pretty
     });
     return formatter.format(content);
   }
@@ -192,8 +109,7 @@ export namespace TonFormatter {
    */
   export function pretty(content: string): string {
     const formatter = new TonFormatter({
-      style: TonFormatStyle.Pretty,
-      preserveComments: false
+      style: TonFormatStyle.Pretty
     });
     return formatter.format(content);
   }
@@ -203,8 +119,7 @@ export namespace TonFormatter {
    */
   export function compact(content: string): string {
     const formatter = new TonFormatter({
-      style: TonFormatStyle.Compact,
-      preserveComments: false
+      style: TonFormatStyle.Compact
     });
     return formatter.format(content);
   }

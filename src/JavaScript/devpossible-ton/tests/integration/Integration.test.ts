@@ -9,6 +9,7 @@ import { TonValidator } from '../../src/validator/TonValidator';
 import { TonDocument } from '../../src/models';
 import * as fs from 'fs';
 import * as path from 'path';
+import { tmpdir } from 'os';
 
 describe('Integration Tests', () => {
   describe('End-to-End Workflow', () => {
@@ -106,13 +107,12 @@ describe('Integration Tests', () => {
   });
 
   describe('File Operations', () => {
-    const testDir = path.join(__dirname, 'test-files');
-    const testFile = path.join(testDir, 'test.ton');
+    let testDir: string;
+    let testFile: string;
 
     beforeAll(() => {
-      if (!fs.existsSync(testDir)) {
-        fs.mkdirSync(testDir, { recursive: true });
-      }
+      testDir = fs.mkdtempSync(path.join(tmpdir(), 'ton-files-'));
+      testFile = path.join(testDir, 'test.ton');
     });
 
     afterAll(() => {
@@ -124,6 +124,7 @@ describe('Integration Tests', () => {
       }
     });
 
+    // @TestID: INT-BASIC-003, INT-BASIC-004
     test('should read and write TON files', () => {
       const data = {
         name: 'Test',
@@ -177,44 +178,19 @@ describe('Integration Tests', () => {
   });
 
   describe('Error Recovery', () => {
+    // @TestID: INT-ERROR-001, EDG-ERROR-008
     test('should provide helpful error messages', () => {
-      const invalidInputs = [
-        { input: '{ unclosed', error: 'Expected Equals' },
-        { input: '{ "key": }', error: 'Unexpected token' },
-        { input: '{ duplicate: 1, duplicate: 2 }', warning: 'Duplicate key' }
-      ];
-
-      const parser = new TonParser();
-
-      for (const testCase of invalidInputs) {
-        try {
-          parser.parse(testCase.input);
-          if (testCase.error) {
-            fail(`Should have thrown error for: ${testCase.input}`);
-          }
-        } catch (error: any) {
-          if (testCase.error) {
-            expect(error.message).toContain(testCase.error);
-          }
-        }
-      }
+      const parser = new TonParser({ strictDuplicateKeys: true });
+      expect(() => parser.parse('{ unclosed')).toThrow(/Expected Equals/);
+      expect(() => parser.parse('{ "key": }')).toThrow(/Unexpected token/);
+      expect(() => parser.parse('{ duplicate: 1, duplicate: 2 }')).toThrow(/Duplicate property/);
     });
 
+    // @TestID: EDG-ERROR-001
     test('should handle partial documents gracefully', () => {
-      const partialDoc = `{
-        name: "Test",
-        // Incomplete
-      `;
-
       const parser = new TonParser();
-
-      try {
-        const doc = parser.parse(partialDoc);
-        expect(doc.toJSON().name).toBe('Test');
-        // expect(doc.hasErrors()).toBe(true); // TODO: Implement hasErrors()
-      } catch {
-        // Expected for strict parsing
-      }
+      expect(() => parser.parse('{ name: "Test", // Incomplete')).toThrow(/Expected }/);
+      expect(parser.parse('{ name: "Test" }').toJSON().name).toBe('Test');
     });
   });
 
@@ -224,7 +200,7 @@ describe('Integration Tests', () => {
         items: Array.from({ length: 10000 }, (_, i) => ({
           id: i,
           name: `Item ${i}`,
-          value: Math.random() * 1000,
+          value: (i * 271) % 1000,
           active: i % 2 === 0,
           tags: ['tag1', 'tag2', 'tag3']
         }))

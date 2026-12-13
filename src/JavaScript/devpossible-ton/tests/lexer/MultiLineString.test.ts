@@ -410,7 +410,7 @@ Line 3
             const example = document.asObject()?.get('example')?.toString();
 
             // Assert
-            expect(example).toContain('\\"\\"\\\"'); // Escaped quotes remain escaped in the parsed value
+            expect(example).toContain('\\"\\"\\"'); // Escaped quotes remain escaped in the parsed value
         });
     });
 });

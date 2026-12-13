@@ -1,4 +1,5 @@
 import typescript from 'rollup-plugin-typescript2';
+import { dts } from 'rollup-plugin-dts';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, resolve } from 'path';
@@ -8,7 +9,7 @@ const __dirname = dirname(__filename);
 
 const pkg = JSON.parse(readFileSync(resolve(__dirname, './package.json'), 'utf-8'));
 
-export default {
+export default [{
   input: 'src/index.ts',
   output: [
     {
@@ -31,7 +32,11 @@ export default {
     typescript({
       tsconfig: './tsconfig.json',
       clean: true,
-      useTsconfigDeclarationDir: true
+      tsconfigOverride: { compilerOptions: { declaration: false, declarationMap: false } }
     })
   ]
-};
+}, {
+  input: 'src/index.ts',
+  output: [{ file: pkg.types, format: 'es' }, { file: 'dist/index.d.cts', format: 'es' }],
+  plugins: [dts()]
+}];

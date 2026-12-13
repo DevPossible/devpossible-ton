@@ -4,6 +4,7 @@
  */
 
 import * as readline from 'readline';
+import { fileURLToPath } from 'url';
 import * as arrayOperations from './examples/array-operations.js';
 import * as fileOperations from './examples/file-operations.js';
 import * as schemaValidation from './examples/schema-validation.js';
@@ -14,7 +15,7 @@ import * as complexDocument from './examples/complex-document.js';
 import * as performanceTest from './examples/performance-test.js';
 
 // Change to samples directory
-process.chdir(new URL('.', import.meta.url).pathname.substring(1));
+process.chdir(fileURLToPath(new URL('.', import.meta.url)));
 
 function displayMenu() {
   console.clear();

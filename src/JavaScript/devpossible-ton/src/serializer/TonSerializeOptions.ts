@@ -127,7 +127,7 @@ export class TonSerializeOptions implements ITonSerializeOptions {
   lineEnding?: string = '\n';
   trailingCommas?: boolean = false;
   maxLineLength?: number = 0;
-  preserveComments?: boolean = false;
+  preserveComments?: boolean = true;
   useAtPrefix?: boolean = false;
   useMultiLineStrings?: boolean = true;
   multiLineStringThreshold?: number = 2;
@@ -149,7 +149,7 @@ export class TonSerializeOptions implements ITonSerializeOptions {
         }
       } else if (options.formatStyle === TonFormatStyle.Pretty) {
         if (options.propertySeparator === undefined) {
-          this.propertySeparator = ': ';
+          this.propertySeparator = ' = ';
         }
         if (options.quoteStyle === undefined) {
           this.quoteStyle = 'double';
@@ -211,7 +211,7 @@ export class TonSerializeOptions implements ITonSerializeOptions {
       includeHeader: false,
       includeTypeHints: false,
       useMultiLineStrings: true,
-      propertySeparator: ': ',
+      propertySeparator: ' = ',
       quoteStyle: 'double',
       trailingCommas: false
     });

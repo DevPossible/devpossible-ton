@@ -32,11 +32,7 @@ export class TonSchemaCollection {
   }
 
   public getAllSchemas(): Record<string, TonSchemaDefinition> {
-    const result: Record<string, TonSchemaDefinition> = {};
-    for (const [key, value] of this.schemas.entries()) {
-      result[key] = value;
-    }
-    return result;
+    return Object.fromEntries(this.schemas);
   }
 
   public addEnum(enumDef: TonEnumDefinition): void {

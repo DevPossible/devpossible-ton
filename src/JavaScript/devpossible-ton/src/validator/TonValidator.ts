@@ -8,7 +8,9 @@ import { TonObject } from '../models/TonObject';
 import { TonValue } from '../models/TonValue';
 import { TonArray } from '../models/TonArray';
 import { TonSchemaCollection } from '../schema/TonSchemaCollection';
-import { TonPropertySchema, ValidationRuleType } from '../schema/TonSchema';
+import { ValidationRuleType } from '../schema/TonSchema';
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface ValidationResult {
   valid: boolean;
@@ -48,43 +50,22 @@ export interface TonSchema {
 }
 
 export class TonValidator {
-  private schema: TonSchema;
-  private schemaCollection?: TonSchemaCollection;
-  private errors: ValidationError[];
+  private errors: ValidationError[] = [];
 
-  constructor(schema?: TonSchema | TonSchemaCollection) {
-    // Store TonSchemaCollection for advanced validation
+  constructor(private readonly schema?: TonSchema | SchemaRule | TonSchemaCollection) {}
+
+  /** An explicit schema takes precedence over declarations in the document. */
+  public validate(obj: any, schema = this.schema): ValidationResult {
+    this.errors = [];
+    const target = obj instanceof TonDocument ? obj.root : obj;
+    if (obj instanceof TonDocument) schema ??= obj.schemas;
+
     if (schema instanceof TonSchemaCollection) {
-      this.schemaCollection = schema;
-      this.schema = schema.getAllSchemas() as any;
-    } else {
-      this.schema = schema || {};
-    }
-    this.errors = [];
-  }
-
-  /**
-   * Validates a document or object against the schema
-   */
-  public validate(obj: any): ValidationResult {
-    this.errors = [];
-
-    let target: any;
-    if (obj instanceof TonDocument) {
-      target = obj.root;
-    } else {
-      target = obj;
-    }
-
-    // If using TonSchemaCollection, validate by className
-    if (this.schemaCollection && target instanceof TonObject) {
-      this.validateWithSchemaCollection(target);
-    } else if (this.schema.type || this.schema.properties) {
-      // Object-style schema
-      this.validateValue(target, '', this.schema as SchemaRule);
-    } else {
-      // Path-style schema
-      for (const [path, rule] of Object.entries(this.schema)) {
+      this.validateWithSchemaCollection(target, schema);
+    } else if (schema && (schema.type || schema.properties || schema.required)) {
+      this.validateValue(target, '', schema as SchemaRule);
+    } else if (schema) {
+      for (const [path, rule] of Object.entries(schema as TonSchema)) {
         this.validatePath(target, path, rule);
       }
     }
@@ -100,88 +81,48 @@ export class TonValidator {
   /**
    * Validates using TonSchemaCollection with className matching
    */
-  private validateWithSchemaCollection(obj: TonObject): void {
-    if (!this.schemaCollection || !obj.className) {
-      return;
-    }
-
-    const schemaDef = this.schemaCollection.getSchema(obj.className);
-    if (!schemaDef || !schemaDef.properties) {
-      return;
-    }
-
-    // Validate each property with its schema
-    for (const [path, propSchema] of Object.entries(schemaDef.properties)) {
-      this.validatePropertyWithSchema(obj, path, propSchema);
-    }
-  }
-
-  /**
-   * Validates a property using TonPropertySchema with custom validation rules
-   */
-  private validatePropertyWithSchema(obj: TonObject, path: string, propSchema: TonPropertySchema): void {
-    // Get the property value (path starts with /)
-    const propertyName = path.startsWith('/') ? path.substring(1) : path;
-    const value = obj.get(propertyName);
-
-    // Unwrap TonValue
-    let actualValue = value;
-    if (value instanceof TonValue) {
-      actualValue = value.value;
-    }
-
-    // Check if it's an array type
-    const isArray = actualValue instanceof TonArray || Array.isArray(actualValue);
-    const arr = actualValue instanceof TonArray ? actualValue.items : actualValue;
-
-    // Parse type for array base type validation (e.g., "array:int")
-    let arrayBaseType: string | undefined;
-    if (propSchema.type && propSchema.type.startsWith('array:')) {
-      arrayBaseType = propSchema.type.substring(6); // Extract "int" from "array:int"
-    }
-
-    // Validate array base type
-    if (isArray && arrayBaseType) {
-      for (let i = 0; i < arr.length; i++) {
-        const item = arr[i];
-        const itemValue = item instanceof TonValue ? item.value : item;
-        const itemType = this.getValueType(itemValue);
-
-        // Map TON type names to validation types
-        const expectedType = this.mapTonType(arrayBaseType);
-        if (itemType !== expectedType) {
-          this.addError(
-            `${propertyName}[${i}]`,
-            `Type mismatch at index ${i}: expected ${expectedType}, got ${itemType}`,
-            itemValue,
-            'type'
-          );
+  private validateWithSchemaCollection(obj: any, schemas: TonSchemaCollection): void {
+    const className = obj instanceof TonObject ? obj.className : this.getProperty(obj, '_className');
+    const definition = schemas.getSchema(className ?? '') ?? schemas.getSchema('');
+    for (const [path, property] of Object.entries(definition?.properties ?? {})) {
+      const [type, subtype] = property.type?.split(':') ?? [];
+      const rule: SchemaRule = { ...property, type };
+      const constraints = property.getValidations();
+      for (const constraint of constraints) {
+        switch (constraint.type) {
+          case ValidationRuleType.Required: rule.required = true; break;
+          case ValidationRuleType.Type: rule.type = constraint.value; break;
+          case ValidationRuleType.MinLength: rule.minLength = constraint.value; break;
+          case ValidationRuleType.MaxLength: rule.maxLength = constraint.value; break;
+          case ValidationRuleType.Minimum: rule.minimum = constraint.value; break;
+          case ValidationRuleType.Maximum: rule.maximum = constraint.value; break;
+          case ValidationRuleType.Pattern: rule.pattern = constraint.value; break;
+          case ValidationRuleType.Enum: rule.enum = constraint.value; break;
         }
       }
-    }
-
-    // Process custom validation rules
-    if (propSchema instanceof TonPropertySchema) {
-      const validations = propSchema.getValidations();
-      for (const rule of validations) {
-        this.applyValidationRule(propertyName, actualValue, rule, isArray ? arr : undefined);
+      if (type === 'array' && subtype) {
+        const { required, ...item } = rule;
+        this.validatePath(obj, path, { type, required, items: { ...item, type: subtype } });
+      } else {
+        if ((type === 'enum' || type === 'enumSet') && subtype) {
+          const values = schemas.getEnum(subtype)?.values;
+          if (!values) {
+            this.addError(path, 'Unknown enum ' + subtype, undefined, 'enum');
+            continue;
+          }
+          if (type === 'enumSet') {
+            rule.type = 'array';
+            rule.items = { enum: values };
+          } else {
+            rule.enum = values;
+          }
+        }
+        this.validatePath(obj, path, rule);
       }
+      const value = this.getValueAtPath(obj, path);
+      const array = value instanceof TonArray ? value.items : Array.isArray(value) ? value : undefined;
+      for (const constraint of constraints) this.applyValidationRule(path, value, constraint, array);
     }
-  }
-
-  /**
-   * Maps TON type names to validator type names
-   */
-  private mapTonType(tonType: string): string {
-    const typeMap: Record<string, string> = {
-      'int': 'number',
-      'integer': 'number',
-      'float': 'number',
-      'double': 'number',
-      'str': 'string',
-      'bool': 'boolean'
-    };
-    return typeMap[tonType.toLowerCase()] || tonType.toLowerCase();
   }
 
   /**
@@ -269,93 +210,26 @@ export class TonValidator {
    * Validates a specific path against a rule
    */
   private validatePath(obj: any, path: string, rule: SchemaRule): void {
-    const value = this.getValueAtPath(obj, path);
-
-    // Check required
-    if (rule.required && (value === undefined || value === null)) {
-      this.addError(path, 'Required field is missing', value, 'required');
-      return;
+    let value = this.getValueAtPath(obj, path);
+    if (value == null && rule.default !== undefined) {
+      value = rule.default;
+      this.setValueAtPath(obj, path, value);
     }
+    this.validateValue(value, path, rule);
+  }
 
-    // Skip further validation if value is null/undefined and not required
-    if (value === undefined || value === null) {
-      // Apply default if specified
-      if (rule.default !== undefined) {
-        this.setValueAtPath(obj, path, rule.default);
-      }
-      return;
-    }
-
-    // Type validation
-    if (rule.type) {
-      const types = Array.isArray(rule.type) ? rule.type : [rule.type];
-      const actualType = this.getValueType(value);
-      if (!types.includes(actualType)) {
-        this.addError(path, `Expected type ${types.join(' or ')}, got ${actualType}`, value, 'type');
-        return;
-      }
-    }
-
-    // String validations
-    if (typeof value === 'string') {
-      if (rule.minLength !== undefined && value.length < rule.minLength) {
-        this.addError(path, `String length ${value.length} is less than minimum ${rule.minLength}`, value, 'minLength');
-      }
-      if (rule.maxLength !== undefined && value.length > rule.maxLength) {
-        this.addError(path, `String length ${value.length} exceeds maximum ${rule.maxLength}`, value, 'maxLength');
-      }
-      if (rule.pattern) {
-        const regex = rule.pattern instanceof RegExp ? rule.pattern : new RegExp(rule.pattern);
-        if (!regex.test(value)) {
-          this.addError(path, `String does not match pattern ${rule.pattern}`, value, 'pattern');
-        }
-      }
-    }
-
-    // Number validations
-    if (typeof value === 'number') {
-      if (rule.min !== undefined && value < rule.min) {
-        this.addError(path, `Value ${value} is less than minimum ${rule.min}`, value, 'min');
-      }
-      if (rule.max !== undefined && value > rule.max) {
-        this.addError(path, `Value ${value} exceeds maximum ${rule.max}`, value, 'max');
-      }
-    }
-
-    // Array validations
-    if (Array.isArray(value)) {
-      if (rule.minLength !== undefined && value.length < rule.minLength) {
-        this.addError(path, `Array length ${value.length} is less than minimum ${rule.minLength}`, value, 'minLength');
-      }
-      if (rule.maxLength !== undefined && value.length > rule.maxLength) {
-        this.addError(path, `Array length ${value.length} exceeds maximum ${rule.maxLength}`, value, 'maxLength');
-      }
-      if (rule.items) {
-        value.forEach((_item, index) => {
-          this.validatePath(obj, `${path}[${index}]`, rule.items!);
-        });
-      }
-    }
-
-    // Enum validation (check both 'enum' and 'values' properties)
-    const enumValues = rule.enum || rule.values;
-    if (enumValues && !enumValues.includes(value)) {
-      this.addError(path, `Value must be one of: ${enumValues.join(', ')}`, value, 'enum');
-    }
-
-    // Object property validations
-    if (typeof value === 'object' && !Array.isArray(value) && rule.properties) {
-      for (const [prop, propRule] of Object.entries(rule.properties)) {
-        this.validatePath(value, prop, propRule);
-      }
-    }
-
-    // Custom validation
-    if (rule.custom) {
-      const error = rule.custom(value, path);
-      if (error) {
-        this.errors.push(error);
-      }
+  private matchesType(type: string, value: any, actual: string): boolean {
+    switch (type) {
+      case 'int':
+      case 'integer': return Number.isInteger(value);
+      case 'float':
+      case 'double': return actual === 'number';
+      case 'bool': return actual === 'boolean';
+      case 'enum':
+      case 'str': return actual === 'string';
+      case 'guid': return actual === 'string' && uuidPattern.test(value);
+      case 'date': return actual === 'date' || (actual === 'string' && !Number.isNaN(Date.parse(value)));
+      default: return type === actual;
     }
   }
 
@@ -363,14 +237,7 @@ export class TonValidator {
    * Validates a value directly against a rule (object-style validation)
    */
   private validateValue(value: any, path: string, rule: SchemaRule): void {
-    // Unwrap TonValue if needed
-    let actualValue = value;
-    if (value instanceof TonValue) {
-      actualValue = value.value;
-    }
-    if (value instanceof TonObject) {
-      actualValue = value;
-    }
+    const actualValue = value instanceof TonValue ? value.value : value;
 
     // Check required
     if (rule.required && (actualValue === undefined || actualValue === null)) {
@@ -388,10 +255,9 @@ export class TonValidator {
       const types = Array.isArray(rule.type) ? rule.type : [rule.type];
       const actualType = this.getValueType(actualValue);
 
-      // Special handling for type: 'enum' - it's valid for string values
-      const typesWithoutEnum = types.filter(t => t !== 'enum');
-      if (typesWithoutEnum.length > 0 && !typesWithoutEnum.includes(actualType)) {
-        this.addError(path || 'root', `${path}: Expected ${typesWithoutEnum.join(' or ')}, got ${actualType}`, actualValue, 'type');
+      if (!types.some(type => this.matchesType(type, actualValue, actualType))) {
+        const reason = path.startsWith('/') ? 'Type mismatch: ' : path + ': ';
+        this.addError(path || 'root', reason + 'Expected ' + types.join(' or ') + ', got ' + actualType, actualValue, 'type');
         return;
       }
     }
@@ -405,7 +271,7 @@ export class TonValidator {
         this.addError(path, `String length ${actualValue.length} exceeds maximum ${rule.maxLength}`, actualValue, 'maxLength');
       }
       if (rule.pattern) {
-        const regex = rule.pattern instanceof RegExp ? rule.pattern : new RegExp(rule.pattern);
+        const regex = new RegExp(rule.pattern);
         if (!regex.test(actualValue)) {
           this.addError(path, `String does not match pattern`, actualValue, 'pattern');
         }
@@ -433,21 +299,21 @@ export class TonValidator {
     }
 
     // Object property validation
-    if (rule.properties && (actualValue instanceof TonObject || (typeof actualValue === 'object' && !Array.isArray(actualValue)))) {
-      const obj = actualValue instanceof TonObject ? actualValue : actualValue;
+    if ((rule.properties || Array.isArray(rule.required)) && this.getValueType(actualValue) === 'object') {
+      const obj = actualValue;
 
       // Check required properties array
       if (Array.isArray(rule.required)) {
         for (const requiredProp of rule.required) {
-          const propValue = obj instanceof TonObject ? obj.get(requiredProp) : obj[requiredProp];
+          const propValue = this.getProperty(obj, requiredProp);
           if (propValue === undefined || propValue === null) {
             this.addError(path || 'root', `Missing required property: ${requiredProp}`, actualValue, 'required');
           }
         }
       }
 
-      for (const [propName, propRule] of Object.entries(rule.properties)) {
-        const propValue = obj instanceof TonObject ? obj.get(propName) : obj[propName];
+      for (const [propName, propRule] of Object.entries(rule.properties ?? {})) {
+        const propValue = this.getProperty(obj, propName);
         const propPath = path ? `${path}.${propName}` : propName;
         this.validateValue(propValue, propPath, propRule);
       }
@@ -515,7 +381,7 @@ export class TonValidator {
       }
     }
 
-    return current;
+    return current instanceof TonValue ? current.value : current;
   }
 
   /**
@@ -536,7 +402,7 @@ export class TonValidator {
           current.set(segment, newObj);
           current = newObj;
         } else {
-          current[segment] = {};
+          this.setOwnProperty(current, segment, {});
           current = current[segment];
         }
       } else {
@@ -548,7 +414,7 @@ export class TonValidator {
     if (current instanceof TonObject) {
       current.set(lastSegment, value);
     } else {
-      current[lastSegment] = value;
+      this.setOwnProperty(current, lastSegment, value);
     }
   }
 
@@ -556,14 +422,17 @@ export class TonValidator {
    * Gets a property from an object or TonObject
    */
   private getProperty(obj: any, property: string): any {
-    if (obj instanceof TonObject) {
-      return obj.get(property);
-    } else if (obj instanceof TonValue) {
-      return obj.value?.[property];
-    } else if (typeof obj === 'object' && obj !== null) {
-      return obj[property];
-    }
-    return undefined;
+    if (obj instanceof TonValue) obj = obj.value;
+    if (obj instanceof TonArray) obj = obj.items;
+    const value = obj instanceof TonObject ? obj.get(property)
+      : obj != null && Object.prototype.hasOwnProperty.call(obj, property) ? obj[property] : undefined;
+    return value instanceof TonValue ? value.value : value;
+  }
+
+  private setOwnProperty(obj: any, property: string, value: any): void {
+    Object.defineProperty(obj, property, {
+      value, configurable: true, writable: true, enumerable: true
+    });
   }
 
   /**
@@ -637,18 +506,18 @@ export class SchemaRules {
   static uuid(): SchemaRule {
     return {
       type: 'string',
-      pattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      pattern: uuidPattern
     };
   }
 
   static date(): SchemaRule {
     return {
       type: 'string',
-      custom: (value: any) => {
+      custom: (value: any, path: string) => {
         const date = new Date(value);
         if (isNaN(date.getTime())) {
           return {
-            path: '',
+            path,
             message: 'Invalid date format',
             value,
             rule: 'date'

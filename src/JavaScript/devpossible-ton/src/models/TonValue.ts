@@ -3,6 +3,9 @@
  * Copyright (c) 2024 DevPossible, LLC
  */
 
+import { TonArray } from './TonArray';
+import { TonObject } from './TonObject';
+
 export enum TonValueType {
   String = 'string',
   Number = 'number',
@@ -68,10 +71,6 @@ export class TonValue {
    * Gets the TonValueType enum value
    */
   public get type(): TonValueType {
-    // Import TonArray dynamically to avoid circular dependency
-    const TonArray = require('./TonArray').TonArray;
-    const TonObject = require('./TonObject').TonObject;
-
     if (Array.isArray(this.value) || this.value instanceof TonArray) {
       return TonValueType.Array;
     }
@@ -165,8 +164,6 @@ export class TonValue {
    * Gets the array count (length) if value is an array
    */
   public getArrayCount(): number {
-    const TonArray = require('./TonArray').TonArray;
-
     if (Array.isArray(this.value)) {
       return this.value.length;
     }
@@ -180,18 +177,13 @@ export class TonValue {
    * Checks if the array is empty
    */
   public isEmpty(): boolean {
-    if (Array.isArray(this.value)) {
-      return this.value.length === 0;
-    }
-    return true;
+    return this.getArrayCount() === 0;
   }
 
   /**
    * Converts the value to an array
    */
   public toArray(): any[] {
-    const TonArray = require('./TonArray').TonArray;
-
     if (Array.isArray(this.value)) {
       return this.value;
     }
@@ -205,8 +197,6 @@ export class TonValue {
    * Gets an element from the array at the specified index
    */
   public getArrayElement(index: number): TonValue | null {
-    const TonArray = require('./TonArray').TonArray;
-
     if (Array.isArray(this.value)) {
       if (index >= 0 && index < this.value.length) {
         const element = this.value[index];

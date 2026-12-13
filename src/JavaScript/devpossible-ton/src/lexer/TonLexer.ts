@@ -48,6 +48,7 @@ export enum TokenType {
   Comment = 'COMMENT',
 
   // Headers
+  SchemaMarker = 'SCHEMA_MARKER', // #!
   HeaderMarker = 'HEADER_MARKER', // #@
 
   // Control
@@ -70,7 +71,10 @@ export class TonLexer {
   private column: number = 1;
   private tokens: Token[] = [];
 
-  constructor(input: string) {
+  readonly comments: string[] = [];
+  schemaStart?: number;
+
+  constructor(input: string, private readonly allowComments = true) {
     this.input = input;
   }
 
@@ -94,13 +98,14 @@ export class TonLexer {
 
     // Handle structural tokens
     switch (char) {
-      case '{':
+      case '{': {
         // Check if this might be a braced GUID
         const bracedGuid = this.tryToScanBracedGuid();
         if (bracedGuid) {
           return bracedGuid;
         }
         return this.consumeChar(TokenType.LeftBrace);
+      }
       case '}': return this.consumeChar(TokenType.RightBrace);
       case '[': return this.consumeChar(TokenType.LeftBracket);
       case ']': return this.consumeChar(TokenType.RightBracket);
@@ -114,6 +119,12 @@ export class TonLexer {
       case '&': return this.consumeChar(TokenType.BooleanHint);
       case '^': return this.consumeChar(TokenType.DateHint);
       case '#':
+        if (this.peek(1) === '!') {
+          this.schemaStart ??= this.position;
+          this.advance();
+          this.advance();
+          return this.createToken(TokenType.SchemaMarker, '#!');
+        }
         // Check for header marker #@
         if (this.peek(1) === '@') {
           this.advance(); // consume #
@@ -349,14 +360,21 @@ export class TonLexer {
       value += this.advance();
     }
 
-    // Check for hex or binary
-    if (this.peek() === '0') {
-      const next = this.peek(1);
-      if (next === 'x' || next === 'X') {
-        return this.scanHexNumber(startLine, startColumn);
-      } else if (next === 'b' || next === 'B') {
-        return this.scanBinaryNumber(startLine, startColumn);
+    if (this.peek() === '0' && /[xXbB]/.test(this.peek(1))) {
+      const binary = this.peek(1).toLowerCase() === 'b';
+      value += this.advance() + this.advance();
+      const start = this.position;
+      while (binary ? /[01]/.test(this.peek()) : this.isHexDigit(this.peek())) {
+        value += this.advance();
       }
+      if (this.position === start || this.isAlphaNumeric(this.peek())) {
+        throw new TonParseError(binary ? 'Invalid binary number' : 'Invalid hex number', startLine, startColumn);
+      }
+      const numeric = Number(value.replace(/^-/, ''));
+      return {
+        type: TokenType.Number, raw: value, value: isNegative ? -numeric : numeric,
+        line: startLine, column: startColumn
+      };
     }
 
     // Scan integer part
@@ -365,7 +383,9 @@ export class TonLexer {
     }
 
     // Check if this might be a numeric property name with alphanumeric chars
-    if (!isNegative && (this.isAlpha(this.peek()) || this.peek() === '_')) {
+    const exponent = /[eE]/.test(this.peek()) && (this.isDigit(this.peek(1)) ||
+      (/[+-]/.test(this.peek(1)) && this.isDigit(this.peek(2))));
+    if (!isNegative && !exponent && (this.isAlpha(this.peek()) || this.peek() === '_')) {
       // It's an identifier that starts with numbers
       while (this.isAlphaNumeric(this.peek()) || this.peek() === '_') {
         value += this.advance();
@@ -404,41 +424,7 @@ export class TonLexer {
     return {
       type: TokenType.Number,
       value: parseFloat(value),
-      line: startLine,
-      column: startColumn
-    };
-  }
-
-
-  private scanHexNumber(startLine: number, startColumn: number): Token {
-    let value = '0x';
-    this.advance(); // consume 0
-    this.advance(); // consume x
-
-    while (this.isHexDigit(this.peek())) {
-      value += this.advance();
-    }
-
-    return {
-      type: TokenType.Number,
-      value: parseInt(value, 16),
-      line: startLine,
-      column: startColumn
-    };
-  }
-
-  private scanBinaryNumber(startLine: number, startColumn: number): Token {
-    let value = '0b';
-    this.advance(); // consume 0
-    this.advance(); // consume b
-
-    while (this.peek() === '0' || this.peek() === '1') {
-      value += this.advance();
-    }
-
-    return {
-      type: TokenType.Number,
-      value: parseInt(value.slice(2), 2),
+      raw: value,
       line: startLine,
       column: startColumn
     };
@@ -620,6 +606,8 @@ export class TonLexer {
     const char = this.advance();
     switch (char) {
       case 'n': return '\n';
+      case 'b': return '\b';
+      case 'f': return '\f';
       case 't': return '\t';
       case 'r': return '\r';
       case '\\': return '\\';
@@ -641,8 +629,7 @@ export class TonLexer {
         if (hex.length === 4) {
           return String.fromCharCode(parseInt(hex, 16));
         }
-        // If not a valid unicode escape, return as-is
-        return 'u' + hex;
+        throw new TonParseError('Invalid unicode escape', this.line, this.column);
       }
       default: return char;
     }
@@ -652,49 +639,39 @@ export class TonLexer {
     while (!this.isAtEnd()) {
       const char = this.peek();
 
-      if (char === ' ' || char === '\t' || char === '\r') {
+      if (/\s/.test(char)) {
         this.advance();
-      } else if (char === '\n') {
-        this.line++;
-        this.column = 0;
-        this.advance();
-      } else if (char === '/' && this.peek(1) === '/') {
-        this.skipLineComment();
-      } else if (char === '/' && this.peek(1) === '*') {
-        this.skipBlockComment();
-      } else if (char === '#' && this.peek(1) === '!') {
-        // Skip schema declaration lines (e.g., #! enum(status) [active])
-        this.skipLineComment();
+      } else if (char === '/' && (this.peek(1) === '/' || this.peek(1) === '*')) {
+        if (!this.allowComments) {
+          throw new TonParseError('Comments are disabled', this.line, this.column);
+        }
+        const start = this.position;
+        if (this.peek(1) === '/') {
+          while (!this.isAtEnd() && this.peek() !== '\n' && this.peek() !== '\r') this.advance();
+        } else {
+          this.skipBlockComment();
+        }
+        // The schema text, including its comments, is retained separately.
+        if (this.schemaStart === undefined) this.comments.push(this.input.slice(start, this.position));
       } else {
         break;
       }
     }
   }
 
-  private skipLineComment(): void {
-    while (!this.isAtEnd() && this.peek() !== '\n') {
-      this.advance();
-    }
-  }
-
   private skipBlockComment(): void {
-    this.advance(); // consume /
-    this.advance(); // consume *
-
+    const { line, column } = this;
+    this.advance();
+    this.advance();
     while (!this.isAtEnd()) {
       if (this.peek() === '*' && this.peek(1) === '/') {
-        this.advance(); // consume *
-        this.advance(); // consume /
-        break;
+        this.advance();
+        this.advance();
+        return;
       }
-
-      if (this.peek() === '\n') {
-        this.line++;
-        this.column = 0;
-      }
-
       this.advance();
     }
+    throw new TonParseError('Unterminated block comment', line, column);
   }
 
   private consumeChar(type: TokenType): Token {
@@ -727,7 +704,12 @@ export class TonLexer {
 
   private advance(): string {
     const char = this.input[this.position++];
-    this.column++;
+    if (char === '\n' || (char === '\r' && this.peek() !== '\n')) {
+      this.line++;
+      this.column = 1;
+    } else {
+      this.column++;
+    }
     return char;
   }
 

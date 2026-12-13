@@ -96,13 +96,12 @@ export class TonObject {
     }
 
     for (const [key, value] of this.properties) {
-      if (value && typeof value.toJSON === 'function') {
-        result[key] = value.toJSON();
-      } else if (value && typeof value.getValue === 'function') {
-        result[key] = value.getValue();
-      } else {
-        result[key] = value;
-      }
+      const item = typeof value?.toJSON === 'function' ? value.toJSON()
+        : typeof value?.getValue === 'function' ? value.getValue() : value;
+      // Even "__proto__" is an ordinary data key in a TON object.
+      Object.defineProperty(result, key, {
+        value: item, enumerable: true, writable: true, configurable: true
+      });
     }
 
     return result;

@@ -3,11 +3,30 @@
   "version": "0.1.8",
   "description": "JavaScript library for parsing, validating, and serializing TON (Text Object Notation) files. Full specification at https://tonspec.com. ALPHA RELEASE: Core functionality is complete but API may change before stable 1.0 release.",
   "type": "module",
-  "main": "dist/index.js",
+  "main": "dist/index.cjs",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.esm.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./dist/index.esm.js": "./dist/index.esm.js",
+    "./package.json": "./package.json"
+  },
   "files": [
-    "dist",
+    "dist/index.cjs",
+    "dist/index.cjs.map",
+    "dist/index.esm.js",
+    "dist/index.esm.js.map",
+    "dist/index.d.ts",
+    "dist/index.d.cts",
     "src",
     "README.md"
   ],
@@ -16,9 +35,10 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
+    "test:package": "npm run build && node tests/package.mjs",
     "lint": "eslint src tests --ext .js,.ts",
     "format": "prettier --write \"src/**/*.{js,ts}\" \"tests/**/*.{js,ts}\"",
-    "prepublishOnly": "npm run build && npm test"
+    "prepublishOnly": "npm run test:package && npm test"
   },
   "repository": {
     "type": "git",
@@ -51,6 +71,7 @@
     "jest": "^29.5.0",
     "prettier": "^3.0.0",
     "rollup": "^3.0.0",
+    "rollup-plugin-dts": "^6.2.3",
     "rollup-plugin-typescript2": "^0.35.0",
     "ts-jest": "^29.0.0",
     "typescript": "^5.0.0"

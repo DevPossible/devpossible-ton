@@ -65,7 +65,7 @@ export async function run() {
     console.log('   Original config loaded');
     
     // Modify the document
-    const root = configDoc.getRoot();
+    const root = configDoc.rootObject;
     root.set('modified', new Date().toISOString());
     root.set('version', '1.0.1');
     

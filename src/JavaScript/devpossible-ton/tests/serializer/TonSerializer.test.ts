@@ -67,6 +67,13 @@ describe('TonSerializer', () => {
   });
 
   describe('Pretty Formatting', () => {
+    // @TestID: SER-FORMAT-002
+    test('supports explicit colon separators', () => {
+      const serializer = new TonSerializer({ propertySeparator: ': ', quoteStyle: 'double' });
+      expect(serializer.serialize({ name: 'John' })).toBe('{\n    name: "John"\n}');
+    });
+
+    // @TestID: PRS-SYNTAX-101 (F-012-01)
     test('should serialize with indentation', () => {
       const obj = new TonObject();
       obj.set('name', new TonValue('John'));
@@ -78,7 +85,7 @@ describe('TonSerializer', () => {
       const serializer = new TonSerializer(new TonSerializeOptions({ formatStyle: TonFormatStyle.Pretty, indentSize: 2, indentChar: ' ' }));
       const result = serializer.serialize(doc);
 
-      expect(result).toBe('{\n  name: "John",\n  age: 30\n}');
+      expect(result).toBe('{\n  name = "John",\n  age = 30\n}');
     });
 
     test('should serialize nested objects with indentation', () => {
@@ -95,7 +102,7 @@ describe('TonSerializer', () => {
       const serializer = new TonSerializer(new TonSerializeOptions({ formatStyle: TonFormatStyle.Pretty, indentSize: 2, indentChar: ' ' }));
       const result = serializer.serialize(doc);
 
-      expect(result).toBe('{\n  name: "John",\n  address: {\n    city: "New York"\n  }\n}');
+      expect(result).toBe('{\n  name = "John",\n  address = {\n    city = "New York"\n  }\n}');
     });
 
     test('should serialize arrays with indentation', () => {
@@ -286,6 +293,7 @@ describe('TonSerializer', () => {
   });
 
   describe('Class Objects', () => {
+    // @TestID: SER-BASIC-003
     test('should serialize typed object', () => {
       const obj = new TonObject('Person');
       obj.set('name', new TonValue('John'));
@@ -296,9 +304,10 @@ describe('TonSerializer', () => {
       const serializer = new TonSerializer(TonSerializeOptions.Compact);
       const result = serializer.serialize(doc);
 
-      expect(result).toBe("(Person){name = 'John'}");
+      expect(result).toBe("{(Person) name = 'John'}");
     });
 
+    // @TestID: SER-VALID-001
     test('should serialize typed object with instance', () => {
       const obj = new TonObject('Person', 1);
       obj.set('name', new TonValue('John'));
@@ -309,7 +318,8 @@ describe('TonSerializer', () => {
       const serializer = new TonSerializer(TonSerializeOptions.Compact);
       const result = serializer.serialize(doc);
 
-      expect(result).toBe("(Person)(1){name = 'John'}");
+      expect(result).toBe("{(Person#1) name = 'John'}");
+      expect(new TonParser().parse(result).rootObject.instanceCount).toBe(1);
     });
   });
 
@@ -352,7 +362,7 @@ describe('TonSerializer', () => {
       const serializer = new TonSerializer(TonSerializeOptions.Pretty);
       const result = serializer.serialize(doc);
 
-      expect(result).toBe('{\n    name: "John"\n}');
+      expect(result).toBe('{\n    name = "John"\n}');
     });
   });
 

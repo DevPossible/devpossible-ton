@@ -26,6 +26,12 @@ export { TonSerializeOptions, TonFormatStyle } from './serializer/TonSerializeOp
 // Export validator
 export { TonValidator, ValidationResult, ValidationError, SchemaRule, TonSchema, SchemaRules } from './validator/TonValidator';
 
+export { TonSchemaCollection } from './schema/TonSchemaCollection';
+export { TonSchemaDefinition, TonPropertySchema, TonValidationRule, ValidationRuleType } from './schema/TonSchema';
+export { TonEnumDefinition } from './schema/TonEnumDefinition';
+export { TonEnumSet } from './models/TonEnumSet';
+export { TonValueType } from './models/TonValue';
+
 // Export formatter
 export { TonFormatter, TonFormatterOptions } from './formatter/TonFormatter';
 
@@ -33,7 +39,7 @@ export { TonFormatter, TonFormatterOptions } from './formatter/TonFormatter';
 export { TonParseError } from './errors/TonParseError';
 
 // Convenience functions
-import { TonParser } from './parser/TonParser';
+import { TonParser, TonParseOptions } from './parser/TonParser';
 import { TonSerializer } from './serializer/TonSerializer';
 import { TonFormatStyle } from './serializer/TonSerializeOptions';
 import { TonValidator } from './validator/TonValidator';
@@ -44,13 +50,24 @@ import { TonArray } from './models/TonArray';
 import { TonValue } from './models/TonValue';
 import { TonEnum } from './models/TonEnum';
 
-/**
- * Parse a TON string into a TonDocument
- */
-export function parse(input: string): any {
-  const parser = new TonParser();
-  const doc = parser.parse(input);
-  return doc.toJSON();
+// Keep document trivia off enumerable application data. JSON copies intentionally lose it.
+const metadata = new WeakMap<object, Pick<TonDocument, 'comments' | 'schemaSource' | 'header'> & {
+  className?: string;
+  instanceCount?: number;
+}>();
+
+/** Parse a TON string into plain JavaScript data. */
+export function parse(input: string, options?: TonParseOptions): any {
+  const doc = new TonParser(options).parse(input);
+  const value = doc.toJSON();
+  const root = doc.asObject();
+  if (value && typeof value === 'object' && (doc.comments.length || doc.header || doc.schemaSource || root?.className)) {
+    metadata.set(value, {
+      comments: doc.comments, header: doc.header, schemaSource: doc.schemaSource,
+      className: root?.className, instanceCount: root?.instanceCount
+    });
+  }
+  return value;
 }
 
 /**
@@ -60,7 +77,20 @@ export function stringify(obj: any, pretty: boolean = true): string {
   const serializer = new TonSerializer({
     formatStyle: pretty ? TonFormatStyle.Pretty : TonFormatStyle.Compact
   });
-  return serializer.serialize(obj);
+  const info = metadata.get(obj);
+  if (!info) return serializer.serialize(obj);
+
+  const doc = TonDocument.fromObject(obj);
+  doc.comments = info.comments;
+  doc.schemaSource = info.schemaSource;
+  doc.header = info.header;
+  if (info.className) {
+    doc.rootObject.className = info.className;
+    doc.rootObject.instanceCount = info.instanceCount;
+    doc.rootObject.delete('_className');
+    if (info.instanceCount !== undefined) doc.rootObject.delete('_instanceId');
+  }
+  return serializer.serializeDocument(doc);
 }
 
 // Default export

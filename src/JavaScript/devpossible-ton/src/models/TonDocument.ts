@@ -7,7 +7,7 @@ import { TonObject } from './TonObject';
 import { TonArray } from './TonArray';
 import { TonValue } from './TonValue';
 import { TonSchemaCollection } from '../schema/TonSchemaCollection';
-import { TonEnumDefinition } from '../schema/TonEnumDefinition';
+import { TonSerializer } from '../serializer/TonSerializer';
 
 export interface TonDocumentHeader {
   tonVersion?: string;
@@ -17,7 +17,9 @@ export interface TonDocumentHeader {
 export class TonDocument {
   public root: TonObject | TonArray | TonValue;
   public header?: TonDocumentHeader;
-  public schemas?: TonSchemaCollection & { enums?: TonEnumDefinition[] };
+  public schemas?: TonSchemaCollection;
+  public schemaSource?: string;
+  public comments: string[] = [];
 
   constructor(root?: TonObject | TonArray | TonValue) {
     this.root = root || new TonObject();
@@ -84,6 +86,7 @@ export class TonDocument {
     let current: any = this.root;
 
     for (const part of parts) {
+      if (current instanceof TonValue) current = current.getValue();
       if (current instanceof TonObject) {
         // Try direct property access first
         let found = current.get(part);
@@ -102,7 +105,8 @@ export class TonDocument {
 
         current = found;
       } else if (current instanceof TonArray) {
-        const index = parseInt(part, 10);
+        if (!/^\d+$/.test(part)) return null;
+        const index = Number(part);
         if (isNaN(index) || index < 0 || index >= current.items.length) {
           return null;
         }
@@ -136,10 +140,7 @@ export class TonDocument {
   }
 
   public toString(): string {
-    // Import is handled at the top of the file if needed
-    const { TonSerializer } = require('../serializer/TonSerializer');
-    const serializer = new TonSerializer();
-    return serializer.serialize(this);
+    return new TonSerializer().serializeDocument(this);
   }
 
   /**

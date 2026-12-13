@@ -21,94 +21,33 @@ yarn add @devpossible/ton
 ## Quick Start
 
 ```javascript
-const ton = require('@devpossible/ton');
-// or ES6 import
-import * as ton from '@devpossible/ton';
+import { parse, stringify } from '@devpossible/ton';
 
-// Parse TON data
-const document = ton.parse(`{
-  name: "My App"
-  version: "1.0.0"
-  features: ["auth", "logging"]
-}`);
-
-// Access data
-const root = document.getRoot();
-console.log(root.get('name')); // "My App"
-
-// Serialize back to TON
-const serialized = ton.serialize(document);
-console.log(serialized);
+const config = parse('{ name = "My App", features = ["auth", "logging"] }');
+config.features.push('reports');
+console.log(stringify(config));
 ```
 
-## Features
-
-- ✅ Full TON specification support
-- ✅ TypeScript support with complete type definitions
-- ✅ Zero dependencies
-- ✅ Tree-shakeable ESM build
-- ✅ Comprehensive error messages with line/column information
-- ✅ Schema validation support
-- ✅ Streaming parser for large files
-
-## API Reference
-
-### Parsing
-
-```typescript
-// Parse from string
-const doc = ton.parse(tonString);
-
-// Parse from file
-const doc = await ton.parseFile('config.ton');
-
-// Parse with options
-const doc = ton.parse(tonString, {
-  allowTrailingComma: true,
-  strictMode: false
-});
-```
-
-### Serialization
-
-```typescript
-// Serialize to string
-const str = ton.serialize(doc);
-
-// Serialize with options
-const str = ton.serialize(doc, {
-  indent: '  ',
-  format: 'pretty', // 'pretty' | 'compact'
-  omitNull: true
-});
-
-// Serialize to file
-await ton.serializeToFile(doc, 'output.ton');
-```
-
-### Validation
-
-```typescript
-// Validate against schema
-const result = ton.validate(doc, schema);
-if (result.isValid) {
-  console.log('Valid!');
-} else {
-  console.error(result.errors);
-}
-```
+CommonJS callers can use `const { parse, stringify } = require('@devpossible/ton')`.
+For editing typed documents, preserving comments and validating embedded schemas, see
+[the package guide](devpossible-ton/README.md).
 
 ## Development
 
+Run these commands in `src/JavaScript/devpossible-ton`.
+
 ```bash
 # Install dependencies
-npm install
+npm ci
 
 # Build the library
 npm run build
 
 # Run tests
 npm test
+
+# Install the packed artifact in a temporary consumer and test ESM, CommonJS and TypeScript
+npm run test:package
 
 # Run tests with coverage
 npm run test:coverage
@@ -132,12 +71,12 @@ devpossible-ton/
 │   └── models/        # Data models
 ├── dist/              # Compiled JavaScript
 ├── tests/             # Test files
-└── examples/          # Usage examples
+../devpossible-ton-samples/  # Usage examples
 ```
 
 ## Examples
 
-See the `examples/` directory for more comprehensive usage examples.
+After building, run `node ../devpossible-ton-samples/basic-usage.js`.
 
 ## Testing
 

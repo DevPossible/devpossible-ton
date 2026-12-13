@@ -20,29 +20,29 @@ export async function run() {
   const doc = parser.parse(arrayTon);
   const root = doc.getRoot();
 
-  const numbers = root.get('numbers');
+  const numbers = root.numbers;
   console.log('   Numbers array:', numbers);
 
-  const strings = root.get('strings');
+  const strings = root.strings;
   console.log('   Strings array:', strings);
 
-  const mixed = root.get('mixed');
+  const mixed = root.mixed;
   console.log('   Mixed array has', mixed.length, 'elements');
 
   // Example 2: Arrays with type hints
   console.log('\n2. Arrays with type hints:');
   const typedArrayTon = `{
     integers = [%1, 2, 3, 4, 5],
-    floats = [^1.1, 2.2, 3.3, 4.4],
-    strings = ['$hello', 'world'],
+    floats = [%1.1, 2.2, 3.3, 4.4],
+    strings = [$'hello', 'world'],
     booleans = [&true, false, true]
   }`;
 
   const typedDoc = parser.parse(typedArrayTon);
   const typedRoot = typedDoc.getRoot();
 
-  console.log('   Integer array:', typedRoot.get('integers'));
-  console.log('   Float array:', typedRoot.get('floats'));
+  console.log('   Integer array:', typedRoot.integers);
+  console.log('   Float array:', typedRoot.floats);
 
   // Example 3: Nested arrays
   console.log('\n3. Nested arrays:');
@@ -62,13 +62,13 @@ export async function run() {
 
   const nestedDoc = parser.parse(nestedTon);
   const nestedRoot = nestedDoc.getRoot();
-  const matrix = nestedRoot.get('matrix');
+  const matrix = nestedRoot.matrix;
 
   if (matrix && matrix.length > 0) {
     console.log(`   Matrix dimensions: ${matrix.length}x${matrix[0].length}`);
   }
 
-  const jagged = nestedRoot.get('jagged');
+  const jagged = nestedRoot.jagged;
   console.log('   Jagged array row lengths:');
   jagged.forEach(row => {
     console.log(`     Row with ${row.length} elements`);
@@ -91,14 +91,14 @@ export async function run() {
 
   const objectArrayDoc = parser.parse(objectArrayTon);
   const objectRoot = objectArrayDoc.getRoot();
-  const users = objectRoot.get('users');
+  const users = objectRoot.users;
 
   console.log('   Users:');
   users.forEach(user => {
     console.log(`     - ${user.name}, Age: ${user.age}, Role: ${user.role}`);
   });
 
-  const products = objectRoot.get('products');
+  const products = objectRoot.products;
   console.log('\n   Products:');
   products.forEach(product => {
     console.log(`     - ${product.name}: $${product.price}`);

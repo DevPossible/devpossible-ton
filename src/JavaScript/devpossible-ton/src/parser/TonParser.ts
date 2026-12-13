@@ -11,13 +11,18 @@ import { TonArray } from '../models/TonArray';
 import { TonParseOptions } from './TonParseOptions';
 import { TonParseError } from '../errors/TonParseError';
 
+import { TonSchemaCollection } from '../schema/TonSchemaCollection';
+import { TonSchemaDefinition, TonPropertySchema, TonValidationRule, ValidationRuleType } from '../schema/TonSchema';
+import { TonEnumDefinition } from '../schema/TonEnumDefinition';
+import { TonValidator } from '../validator/TonValidator';
+
 // Re-export TonParseOptions for convenience
 export { TonParseOptions };
 
 export class TonParser {
   private tokens: Token[] = [];
   private current: number = 0;
-  // @ts-ignore - options reserved for future use
+  private depth = 0;
   private options: TonParseOptions;
 
   constructor(options?: TonParseOptions) {
@@ -30,14 +35,25 @@ export class TonParser {
       throw new TonParseError('Input cannot be empty', 1, 1);
     }
 
-    const lexer = new TonLexer(input);
+    const lexer = new TonLexer(input, this.options.allowComments);
     this.tokens = lexer.tokenize();
     this.current = 0;
+    this.depth = 0;
 
     // Parse optional header
     const header = this.parseHeader();
 
     const root = this.parseValue();
+    const doc = new TonDocument(root);
+    doc.comments = lexer.comments;
+    if (this.check(TokenType.SchemaMarker)) {
+      doc.schemas = new TonSchemaCollection();
+      doc.schemaSource = input.slice(lexer.schemaStart).trimEnd();
+      while (this.check(TokenType.SchemaMarker)) {
+        this.advance();
+        this.parseSchema(doc.schemas);
+      }
+    }
 
     if (!this.isAtEnd()) {
       throw new TonParseError(
@@ -47,11 +63,128 @@ export class TonParser {
       );
     }
 
-    const doc = new TonDocument(root);
+    if (this.options.validate && doc.schemas) {
+      const result = new TonValidator().validate(doc);
+      if (!result.valid) {
+        const error = result.errors[0];
+        throw new TonParseError(error.path + ': ' + error.message, this.peek().line, this.peek().column);
+      }
+    }
     if (header) {
       doc.header = header;
     }
     return doc;
+  }
+
+  private readSchemaName(allowNumeric = false): string {
+    const token = this.peek();
+    if (this.check(TokenType.Identifier) || this.check(TokenType.ClassName) ||
+        this.check(TokenType.String) || (allowNumeric && this.check(TokenType.Number))) {
+      this.advance();
+      return token.raw ?? String(token.value);
+    }
+    throw new TonParseError('Expected schema name', token.line, token.column);
+  }
+
+  private parseSchema(schemas: TonSchemaCollection): void {
+    if (this.check(TokenType.Identifier) && ['enum', 'enumSet'].includes(this.peek().value)) {
+      this.advance();
+      this.consume(TokenType.LeftParen, 'Expected ( before enum name');
+      const name = this.readSchemaName();
+      this.consume(TokenType.RightParen, 'Expected ) after enum name');
+      this.consume(TokenType.LeftBracket, 'Expected [ before enum values');
+      const values = [this.readSchemaName()];
+      while (this.check(TokenType.Comma)) {
+        this.advance();
+        values.push(this.readSchemaName());
+      }
+      this.consume(TokenType.RightBracket, 'Expected ] after enum values');
+      schemas.addEnum(new TonEnumDefinition(name, values));
+      return;
+    }
+
+    this.consume(TokenType.LeftBrace, 'Expected schema after #!');
+    let name = '';
+    if (this.check(TokenType.LeftParen)) {
+      this.advance();
+      name = this.readSchemaName();
+      this.consume(TokenType.RightParen, 'Expected ) after schema class');
+    }
+    if (schemas.hasSchema(name)) {
+      throw new TonParseError('Duplicate schema', this.peek().line, this.peek().column);
+    }
+    const schema = new TonSchemaDefinition(name);
+    while (!this.check(TokenType.RightBrace)) {
+      let path = '';
+      do {
+        this.consume(TokenType.Slash, 'Expected schema path');
+        path += '/' + this.readSchemaName(true);
+      } while (this.check(TokenType.Slash));
+      if (schema.properties?.[path]) {
+        throw new TonParseError('Duplicate schema path ' + path, this.peek().line, this.peek().column);
+      }
+      this.consume(TokenType.Equals, 'Expected = after schema path');
+      let type = this.readSchemaName();
+      if (this.check(TokenType.Colon)) {
+        this.advance();
+        type += ':' + this.readSchemaName();
+      }
+      const property = new TonPropertySchema(path, type);
+      if (this.check(TokenType.LeftParen)) {
+        this.advance();
+        this.parseConstraint(property);
+        while (this.check(TokenType.Comma)) {
+          this.advance();
+          this.parseConstraint(property);
+        }
+        this.consume(TokenType.RightParen, 'Expected ) after constraints');
+      }
+      schema.addProperty(path, property);
+      if (!this.check(TokenType.Comma)) break;
+      this.advance();
+    }
+    this.consume(TokenType.RightBrace, 'Expected } after schema');
+    schemas.addSchema(name, schema);
+  }
+
+  private parseConstraint(property: TonPropertySchema): void {
+    const token = this.consume(TokenType.Identifier, 'Expected a schema constraint');
+    switch (token.value) {
+      case 'required':
+        property.required = true;
+        return;
+      case 'unique':
+      case 'sorted':
+      case 'nonEmpty':
+        property.addValidation(new TonValidationRule(token.value));
+        return;
+      case 'min':
+      case 'max':
+      case 'minLength':
+      case 'maxLength':
+      case 'minCount':
+      case 'maxCount':
+      case 'range': {
+        this.consume(TokenType.LeftParen, 'Expected ( before constraint value');
+        const value = this.consume(TokenType.Number, 'Expected numeric constraint value').value;
+        switch (token.value) {
+          case 'min': property.minimum = value; break;
+          case 'max': property.maximum = value; break;
+          case 'minLength': property.minLength = value; break;
+          case 'maxLength': property.maxLength = value; break;
+          case 'range':
+            this.consume(TokenType.Comma, 'Expected upper bound');
+            property.minimum = value;
+            property.maximum = this.consume(TokenType.Number, 'Expected numeric upper bound').value;
+            break;
+          default: property.addValidation(new TonValidationRule(token.value as ValidationRuleType, value));
+        }
+        this.consume(TokenType.RightParen, 'Expected ) after constraint value');
+        return;
+      }
+      default:
+        throw new TonParseError('Unsupported schema constraint: ' + token.value, token.line, token.column);
+    }
   }
 
   private parseHeader(): any {
@@ -61,27 +194,30 @@ export class TonParser {
 
     this.advance(); // consume #@
 
-    const header: any = {};
+    const header: any = Object.create(null);
 
     // Parse header properties (e.g., tonVersion = '1')
-    while (!this.isAtEnd() && !this.check(TokenType.LeftBrace)) {
+    while (!this.isAtEnd() && !this.check(TokenType.LeftBrace) && !this.check(TokenType.LeftBracket)) {
       // Check if we hit another marker or structural element
       if (this.check(TokenType.HeaderMarker)) {
         break;
       }
 
-      // Parse property name
+      if (this.check(TokenType.AtSign)) this.advance();
       const nameToken = this.advance();
       if (nameToken.type !== TokenType.Identifier &&
           nameToken.type !== TokenType.String &&
           nameToken.type !== TokenType.ClassName) {
-        break; // Not a header property
+        throw new TonParseError('Expected header property', nameToken.line, nameToken.column);
       }
       const name = String(nameToken.value);
+      if (this.options.strictDuplicateKeys && name in header) {
+        throw new TonParseError("Duplicate property '" + name + "'", nameToken.line, nameToken.column);
+      }
 
       // Expect = or :
       if (!this.check(TokenType.Equals) && !this.check(TokenType.Colon)) {
-        break;
+        throw new TonParseError('Expected = after header property', this.peek().line, this.peek().column);
       }
       this.advance();
 
@@ -89,10 +225,8 @@ export class TonParser {
       const value = this.parseHeaderValue();
       header[name] = value;
 
-      // Optional comma
-      if (this.check(TokenType.Comma)) {
-        this.advance();
-      }
+      if (!this.check(TokenType.Comma)) break;
+      this.advance();
     }
 
     return Object.keys(header).length > 0 ? header : null;
@@ -111,7 +245,7 @@ export class TonParser {
       return this.advance().value;
     }
 
-    return null;
+    throw new TonParseError('Expected header value', token.line, token.column);
   }
 
   private parseValue(): any {
@@ -149,7 +283,10 @@ export class TonParser {
       case TokenType.ClassName:
         return new TonValue(this.parseTypedObject());
 
-      case TokenType.Identifier:
+      case TokenType.Identifier: {
+        if (/^\d/.test(token.value)) {
+          throw new TonParseError('Invalid number', token.line, token.column);
+        }
         // Check if this looks like a GUID pattern (contains hyphens)
         const identValue = token.value;
         if (typeof identValue === 'string' && identValue.includes('-')) {
@@ -162,6 +299,7 @@ export class TonParser {
           token.line,
           token.column
         );
+      }
 
       default:
         throw new TonParseError(
@@ -172,7 +310,21 @@ export class TonParser {
     }
   }
 
+  private enterContainer(): void {
+    if (++this.depth > (this.options.maxDepth ?? 512)) {
+      throw new TonParseError('Maximum depth exceeded', this.peek().line, this.peek().column);
+    }
+  }
+
+  private consumeComma(closing: TokenType): void {
+    const comma = this.consume(TokenType.Comma, 'Expected comma');
+    if (this.options.allowTrailingCommas === false && this.check(closing)) {
+      throw new TonParseError('Trailing comma is disabled', comma.line, comma.column);
+    }
+  }
+
   private parseObject(): TonObject {
+    this.enterContainer();
     this.consume(TokenType.LeftBrace, 'Expected {');
 
     // Check for typed object: {(ClassName)...}
@@ -208,9 +360,7 @@ export class TonParser {
         obj.addChild(childObj);
 
         // Check for comma
-        if (this.check(TokenType.Comma)) {
-          this.advance();
-        }
+        if (this.check(TokenType.Comma)) this.consumeComma(TokenType.RightBrace);
         continue;
       }
 
@@ -252,7 +402,10 @@ export class TonParser {
       } else if (nameToken.type === TokenType.Undefined) {
         name = 'undefined';
       } else {
-        name = String(nameToken.value);
+        name = nameToken.raw ?? String(nameToken.value);
+      }
+      if (this.options.strictDuplicateKeys && obj.has(name)) {
+        throw new TonParseError("Duplicate property '" + name + "'", nameToken.line, nameToken.column);
       }
 
       // Check for type annotation or separator
@@ -296,7 +449,7 @@ export class TonParser {
         tonValue = TonValue.from(value);
       }
 
-      if (typeHint) {
+      if (typeHint && this.options.preserveTypeAnnotations !== false) {
         tonValue.typeHint = typeHint;
       }
 
@@ -305,8 +458,7 @@ export class TonParser {
       // Check for comma or closing brace
       if (!this.check(TokenType.RightBrace)) {
         if (this.check(TokenType.Comma)) {
-          this.advance();
-          // Trailing commas are allowed
+          this.consumeComma(TokenType.RightBrace);
         } else if (this.check(TokenType.LeftBrace)) {
           // Next token is {, which will be parsed as a child object in the next iteration
           // No comma required before child objects
@@ -325,10 +477,12 @@ export class TonParser {
     }
 
     this.consume(TokenType.RightBrace, 'Expected }');
+    this.depth--;
     return obj;
   }
 
   private parseArray(): TonArray {
+    this.enterContainer();
     this.consume(TokenType.LeftBracket, 'Expected [');
     const arr = new TonArray();
 
@@ -337,8 +491,7 @@ export class TonParser {
 
       if (!this.check(TokenType.RightBracket)) {
         if (this.check(TokenType.Comma)) {
-          this.advance();
-          // Trailing commas are allowed
+          this.consumeComma(TokenType.RightBracket);
         } else {
           const next = this.peek();
           if (next.type !== TokenType.RightBracket) {
@@ -353,6 +506,7 @@ export class TonParser {
     }
 
     this.consume(TokenType.RightBracket, 'Expected ]');
+    this.depth--;
     return arr;
   }
 
@@ -382,8 +536,11 @@ export class TonParser {
         typeHint = 'unknown';
     }
 
+    if ([TokenType.StringHint, TokenType.NumberHint, TokenType.BooleanHint, TokenType.DateHint].includes(this.peek().type)) {
+      throw new TonParseError('Repeated type hint', this.peek().line, this.peek().column);
+    }
     const value = this.parseValue();
-    if (value instanceof TonValue) {
+    if (value instanceof TonValue && this.options.preserveTypeHints !== false) {
       value.typeHint = typeHint;
     }
 

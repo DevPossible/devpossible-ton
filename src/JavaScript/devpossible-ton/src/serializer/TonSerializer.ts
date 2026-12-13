@@ -3,7 +3,7 @@
  * Copyright (c) 2024 DevPossible, LLC
  */
 
-import { TonDocument } from '../models/TonDocument';
+import type { TonDocument } from '../models/TonDocument';
 import { TonObject } from '../models/TonObject';
 import { TonValue } from '../models/TonValue';
 import { TonArray } from '../models/TonArray';
@@ -15,6 +15,7 @@ export { TonSerializeOptions, TonFormatStyle };
 
 export class TonSerializer {
   private defaultOptions: TonSerializeOptions;
+  private readonly ancestors = new Set<object>();
 
   constructor(options?: TonSerializeOptions | ITonSerializeOptions) {
     // If options is a TonSerializeOptions instance, use it directly
@@ -50,17 +51,10 @@ export class TonSerializer {
     this.defaultOptions = opts;
 
     try {
-      if (obj instanceof TonDocument) {
+      if (typeof obj?.getRoot === 'function' && typeof obj?.setRoot === 'function') {
         return this._serializeDocument(obj);
-      } else if (obj instanceof TonObject) {
-        return this.serializeObject(obj, 0);
-      } else if (obj instanceof TonArray) {
-        return this.serializeArray(obj, 0);
-      } else {
-        // Convert plain object to TonDocument
-        const doc = TonDocument.fromObject(obj);
-        return this._serializeDocument(doc);
       }
+      return this.serializeRoot(obj);
     } finally {
       // Restore default options
       this.defaultOptions = savedOptions;
@@ -82,26 +76,31 @@ export class TonSerializer {
   }
 
   private _serializeDocument(doc: TonDocument): string {
+    return this.serializeRoot(doc.root, doc);
+  }
+
+  private serializeRoot(root: unknown, doc?: TonDocument): string {
     const parts: string[] = [];
-
-    // Add header if requested
+    if (doc && this.defaultOptions.preserveComments) {
+      for (const comment of doc.comments) parts.push(comment);
+    }
     if (this.defaultOptions.includeHeader && this.defaultOptions.tonVersion) {
-      parts.push(`#@ tonVersion = '${this.defaultOptions.tonVersion}'`);
-      parts.push('');
+      const version = doc?.header?.tonVersion ?? this.defaultOptions.tonVersion;
+      const fields = ["tonVersion = " + this.quoteString(String(version))];
+      for (const [key, value] of Object.entries(doc?.header ?? {})) {
+        if (key !== 'tonVersion') fields.push('@' + this.serializePropertyName(key) + ' = ' + this.serializeAnyValue(value, 0));
+      }
+      parts.push('#@ ' + fields.join(', '), '');
     }
-
-    // Serialize root object
-    if (doc.root instanceof TonObject) {
-      parts.push(this.serializeObject(doc.root, 0));
-    } else if (doc.root instanceof TonArray) {
-      parts.push(this.serializeArray(doc.root, 0));
-    } else if (doc.root instanceof TonValue) {
-      parts.push(this.serializeValue(doc.root, 0));
-    } else {
-      parts.push(this.serializePlainValue(doc.root, 0));
-    }
-
+    parts.push(this.serializeAnyValue(root, 0));
+    if (doc?.schemaSource) parts.push(doc.schemaSource);
     return parts.join(this.defaultOptions.lineEnding || '\n');
+  }
+
+  private objectStart(obj: TonObject): string {
+    if (!obj.className) return '{';
+    const count = obj.instanceCount === undefined ? '' : '#' + obj.instanceCount;
+    return '{(' + obj.className + count + ')';
   }
 
   /**
@@ -110,17 +109,7 @@ export class TonSerializer {
   private serializeObject(obj: TonObject, indent: number): string {
     const props = obj.properties;
 
-    // Handle empty object
-    if (props.size === 0) {
-      // Check if it has a className
-      if (obj.className) {
-        const prefix = obj.instanceCount !== undefined ?
-          `(${obj.className})(${obj.instanceCount})` :
-          `(${obj.className})`;
-        return `${prefix}{}`;
-      }
-      return '{}';
-    }
+    if (!props.size) return this.objectStart(obj) + '}';
 
     // Sort properties if requested
     let keys = Array.from(props.keys());
@@ -149,14 +138,6 @@ export class TonSerializer {
    * Serializes an object in compact format
    */
   private serializeObjectCompact(obj: TonObject, keys: string[]): string {
-    // Add class name if present
-    let prefix = '';
-    if (obj.className) {
-      prefix = obj.instanceCount !== undefined ?
-        `(${obj.className})(${obj.instanceCount})` :
-        `(${obj.className})`;
-    }
-
     const separator = this.defaultOptions.propertySeparator || ' = ';
     const propParts = keys.map(key => {
       const value = obj.properties.get(key)!;
@@ -166,7 +147,8 @@ export class TonSerializer {
     });
 
     const joinStr = separator === ':' ? ',' : ', ';
-    return `${prefix}{${propParts.join(joinStr)}}`;
+    const space = obj.className && keys.length ? ' ' : '';
+    return this.objectStart(obj) + space + propParts.join(joinStr) + '}';
   }
 
   /**
@@ -177,15 +159,7 @@ export class TonSerializer {
     const nextIndentStr = this.getIndentString(indent + 1);
     const parts: string[] = [];
 
-    // Add class name if present
-    let prefix = '';
-    if (obj.className) {
-      prefix = obj.instanceCount !== undefined ?
-        `(${obj.className})(${obj.instanceCount})` :
-        `(${obj.className})`;
-    }
-
-    parts.push(`${prefix}{`);
+    parts.push(this.objectStart(obj));
 
     const separator = this.defaultOptions.propertySeparator || ' = ';
     keys.forEach((key, index) => {
@@ -209,12 +183,12 @@ export class TonSerializer {
   private serializePropertyName(name: string): string {
     // Check if it has a type annotation (name:type format)
     const typeAnnotationMatch = name.match(/^([a-zA-Z_][a-zA-Z0-9_]*):([a-zA-Z_][a-zA-Z0-9_]*)$/);
-    if (typeAnnotationMatch) {
+    if (this.defaultOptions.includeTypeHints && typeAnnotationMatch) {
       return name; // Return as-is for type annotations
     }
 
     // Check if it's a valid identifier
-    if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) || /^[0-9]+(\.[0-9]+)?$/.test(name)) {
+    if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) || /^(0|[1-9][0-9]*)(\.[0-9]+)?$/.test(name)) {
       return name;
     }
     // Otherwise quote it
@@ -266,6 +240,17 @@ export class TonSerializer {
    * Serializes any value
    */
   private serializeAnyValue(value: any, indent: number): string {
+    if (!value || typeof value !== 'object') return this.serializePlainValue(value, indent);
+    if (this.ancestors.has(value)) throw new TypeError('Circular reference in TON value');
+    this.ancestors.add(value);
+    try {
+      return this.serializeModel(value, indent);
+    } finally {
+      this.ancestors.delete(value);
+    }
+  }
+
+  private serializeModel(value: any, indent: number): string {
     if (value instanceof TonObject) {
       return this.serializeObject(value, indent);
     } else if (value instanceof TonArray) {
@@ -283,31 +268,11 @@ export class TonSerializer {
    * Serializes a TonValue
    */
   private serializeValue(value: TonValue, indent: number): string {
-    // Handle enum and enumSet specially
-    if (value.typeHint === 'enum') {
-      if (Array.isArray(value.value)) {
-        return '|' + value.value.join('|') + '|';
-      } else {
-        return '|' + value.value + '|';
-      }
-    }
-    if (value.typeHint === 'enumSet') {
-      if (Array.isArray(value.value)) {
-        return '|' + value.value.join('|') + '|';
-      } else {
-        return '|' + value.value + '|';
-      }
+    if (value.typeHint === 'enum' || value.typeHint === 'enumSet') {
+      return this.serializeEnum(new TonEnum(value.value));
     }
 
-    // If the wrapped value is a TonObject or TonArray, serialize it properly
-    if (value.value instanceof TonObject) {
-      return this.serializeObject(value.value, indent);
-    }
-    if (value.value instanceof TonArray) {
-      return this.serializeArray(value.value, indent);
-    }
-
-    let result = this.serializePlainValue(value.value, indent);
+    let result = this.serializeAnyValue(value.value, indent);
 
     // Add type hint if requested and present
     if (this.defaultOptions.includeTypeHints && value.typeHint) {
@@ -363,8 +328,8 @@ export class TonSerializer {
       return value.toString();
     }
     if (typeof value === 'string') {
-      // Check if it's a GUID (with or without braces)
-      const guidPattern = /^(\{)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\})?$/i;
+      // Bare GUID syntax discards braces, so retain them in quoted string values.
+      const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       if (guidPattern.test(value)) {
         return value;
       }
@@ -404,7 +369,9 @@ export class TonSerializer {
       .replace(/\t/g, '\\t');
 
     // Check if it's a multiline string
-    if (str.includes('\n') && this.defaultOptions.formatStyle === TonFormatStyle.Pretty) {
+    if (this.defaultOptions.useMultiLineStrings && str.includes('\n') &&
+        !str.includes('"""') && !str.endsWith('"') && !/^\s|\n\s*$/.test(str) &&
+        this.defaultOptions.formatStyle === TonFormatStyle.Pretty) {
       // Use triple quotes for multiline
       return `"""${str}"""`;
     }

@@ -146,7 +146,10 @@ name='TestApp',version=1.5,enabled=true,database={host='localhost',port=5432,ssl
             // Assert
             expect(result).toContain('name = \'Test\'');
             expect(result).toContain('value = 42');
-            // Comments may or may not be preserved depending on implementation
+            // @TestID: SER-COMMENT-101 (F-012-03)
+            expect(result).toContain('// This is a comment');
+            expect(result).toContain('// Inline comment');
+            expect(result).toContain('/* Multi-line');
         });
 
         test('should handle special number formats', () => {
@@ -262,9 +265,13 @@ name='TestApp',version=1.5,enabled=true,database={host='localhost',port=5432,ssl
     });
 
     describe('formatFile', () => {
-        test('should format file content', async () => {
-            // This would require file system mocking
-            // Skipping for now as it would need additional setup
+        // @TestID: SER-VALID-001
+        test('should format file content', () => {
+            const input = "{z = 1, /* } */ a = '}' }";
+            const output = TonFormatter.sorted(input);
+            expect(output.indexOf('a =')).toBeLessThan(output.indexOf('z ='));
+            expect(output).toContain('/* } */');
+            expect(new TonParser().parse(output).toJSON()).toEqual({ a: '}', z: 1 });
         });
     });
 });

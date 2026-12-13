@@ -58,13 +58,13 @@ async function main() {
 
     // Access specific values
     const root = document.getRoot();
-    console.log('\nApplication Name:', root.get('name'));
-    console.log('Version:', root.get('version'));
+    console.log('\nApplication Name:', root.name);
+    console.log('Version:', root.version);
 
-    const db = root.get('database');
+    const db = root.database;
     if (db) {
-      console.log('Database Host:', db.get('host'));
-      console.log('Database Port:', db.get('port'));
+      console.log('Database Host:', db.host);
+      console.log('Database Port:', db.port);
     }
 
     // Serialize back to TON format
@@ -102,6 +102,7 @@ async function main() {
 
   } catch (error) {
     console.error('Error:', error.message);
+    process.exitCode = 1;
   }
 }
 

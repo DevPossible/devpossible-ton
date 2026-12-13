@@ -469,9 +469,8 @@ describe('TonLexer - Gherkin Specifications', () => {
 
     test('should throw on unterminated block comment', () => {
       const lexer = new TonLexer('/* unterminated comment');
-      // Note: Current implementation may not throw for this
-      const tokens = lexer.tokenize();
-      expect(tokens).toBeDefined();
+      // @TestID: PRS-ERROR-101 (F-012-06)
+      expect(() => lexer.tokenize()).toThrow(/Unterminated block comment/);
     });
 
     test('should throw on invalid character', () => {

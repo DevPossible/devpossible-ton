@@ -3,6 +3,7 @@
  * Copyright (c) 2024 DevPossible, LLC
  */
 
+import assert from 'assert';
 import * as ton from '../../devpossible-ton/dist/index.esm.js';
 
 export async function run() {
@@ -29,7 +30,7 @@ export async function run() {
   // Example 1: Compact format
   console.log('1. Compact format:');
   const serializer = new ton.TonSerializer();
-  const compact = serializer.serialize(document);
+  const compact = serializer.serialize(document, ton.TonSerializeOptions.Compact);
   console.log(`   Length: ${compact.length} characters`);
   console.log(`   Preview: ${compact.substring(0, 100)}...`);
 
@@ -53,6 +54,7 @@ export async function run() {
   const serialized = serializer.serialize(parsed);
   const reparsed = parser.parse(serialized);
 
+  assert.deepStrictEqual(reparsed.toJSON(), parsed.toJSON());
   console.log('   Original and reparsed match: Success');
   console.log('   Data preserved through round-trip');
 

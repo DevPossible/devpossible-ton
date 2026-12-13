@@ -250,7 +250,8 @@ describe('EdgeCaseTests', () => {
     expect(document.rootObject.getProperty('name')?.toString()).toBe('test');
     expect(document.rootObject.getProperty('value')?.toInt32()).toBe(42);
     expect(document.rootObject.children).toHaveLength(1);
-    // expect(document.schemas?.enums).toHaveLength(1); // schemas.enums not implemented
+    expect(document.schemas?.getAllEnums()).toHaveLength(1);
+    expect(document.schemas?.getEnum('status')?.values).toEqual(['active']);
   });
 
   test('should handle schema without data', () => {
