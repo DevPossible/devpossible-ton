@@ -3,11 +3,13 @@ Error classes for DevPossible.Ton
 Copyright (c) 2024 DevPossible, LLC
 """
 
+from typing import Optional
+
 
 class TonParseError(Exception):
     """Exception raised for parsing errors."""
 
-    def __init__(self, message: str, line: int = None, column: int = None):
+    def __init__(self, message: str, line: Optional[int] = None, column: Optional[int] = None):
         if line is not None and column is not None:
             full_message = f"Parse error at line {line}, column {column}: {message}"
         else:
@@ -20,7 +22,7 @@ class TonParseError(Exception):
 class TonValidationError(Exception):
     """Exception raised for validation errors."""
 
-    def __init__(self, message: str, path: str = None):
+    def __init__(self, message: str, path: Optional[str] = None):
         if path:
             full_message = f"Validation error at {path}: {message}"
         else:

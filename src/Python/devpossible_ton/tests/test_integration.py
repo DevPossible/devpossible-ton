@@ -11,9 +11,10 @@ import time
 from datetime import datetime
 from pathlib import Path
 from devpossible_ton.parser import TonParser
+from devpossible_ton.errors import TonParseError
 from devpossible_ton.serializer import TonSerializer, TonSerializeOptions
 from devpossible_ton.validator import TonValidator
-from devpossible_ton.models import TonDocument, TonObject, TonValue, TonArray
+from devpossible_ton.models import TonDocument, TonJSONEncoder, TonObject, TonValue, TonArray
 
 
 class TestIntegrationEndToEnd:
@@ -191,7 +192,7 @@ class TestIntegrationErrorRecovery:
         parser = TonParser()
 
         for input_text, expected_error in invalid_inputs:
-            with pytest.raises(Exception) as exc_info:
+            with pytest.raises(TonParseError) as exc_info:
                 parser.parse(input_text)
             assert expected_error in str(exc_info.value)
 
@@ -201,15 +202,13 @@ class TestIntegrationErrorRecovery:
             // Incomplete
         """
 
-        parser = TonParser(allow_partial=True)
-
-        try:
-            doc = parser.parse(partial_doc)
-            assert doc.get_root()['name'] == 'Test'
-            assert doc.has_errors() is True
-        except:
-            # Expected for strict parsing
-            pass
+        # @TestID: INT-ERROR-001
+        with pytest.raises(TonParseError):
+            TonParser().parse(partial_doc)
+        doc = TonParser(allow_partial=True).parse(partial_doc)
+        assert doc.get_root()['name'] == 'Test'
+        assert doc.has_errors() is True
+        assert "Expected }" in str(doc.errors[0])
 
 
 class TestIntegrationPerformance:
@@ -282,8 +281,8 @@ class TestIntegrationTypeConversion:
         parser = TonParser()
         doc = parser.parse(ton_input)
 
-        # Convert to JSON
-        json_str = json.dumps(doc.get_root())
+        # @TestID: INT-CONVERT-002. Opt in without replacing json.dumps process-wide.
+        json_str = json.dumps(doc.get_root(), cls=TonJSONEncoder)
         json_obj = json.loads(json_str)
 
         assert json_obj['name'] == 'Test'

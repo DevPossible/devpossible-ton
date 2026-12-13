@@ -25,17 +25,15 @@ import devpossible_ton as ton
 # Parse TON data
 document = ton.parse("""
 {
-  name: "My App"
-  version: "1.0.0"
-  features: ["auth", "logging"]
+  name = "My App",
+  version = "1.0.0",
+  features = ["auth", "logging"]
 }
 """)
 
 # Access data
-root = document.get_root()
-if root.is_object():
-    obj = root.as_object()
-    print(obj.get('name'))  # "My App"
+if document.is_object():
+    print(document.as_object()['name'])  # "My App"
 
 # Serialize back to TON
 serialized = ton.serialize(document)
@@ -44,7 +42,7 @@ print(serialized)
 
 ## Features
 
-- ✅ Full TON specification support
+- TON assignments and quoted JSON keys
 - ✅ Python 3.8+ support
 - ✅ Type hints throughout
 - ✅ Zero dependencies for core functionality
@@ -66,7 +64,7 @@ doc = ton.parse_file('config.ton')
 # Parse with options
 doc = ton.parse(ton_string, ton.TonParseOptions(
     allow_trailing_comma=True,
-    strict_mode=False
+    strict_mode=True  # reject duplicates, including nested ones
 ))
 ```
 
@@ -79,7 +77,7 @@ text = ton.serialize(doc)
 # Serialize with options
 text = ton.serialize(doc, ton.TonSerializeOptions(
     indent='  ',
-    format='pretty',  # 'pretty' | 'compact'
+    format_style=ton.TonFormatStyle.PRETTY,
     omit_null=True
 ))
 
@@ -90,8 +88,8 @@ ton.serialize_to_file(doc, 'output.ton')
 ### Validation
 
 ```python
-# Validate against schema
-result = ton.validate(doc, schema)
+# Check embedded schemas, or pass a schema as the second argument.
+result = ton.validate(doc)
 if result.is_valid:
     print('Valid!')
 else:
@@ -100,6 +98,10 @@ else:
 ```
 
 ## Development
+
+See [the package guide](devpossible_ton/README.md) for supported schema rules,
+comment placement and legacy colon output. Run these commands in
+`src/Python/devpossible_ton`.
 
 ```bash
 # Install development dependencies
@@ -137,7 +139,7 @@ devpossible_ton/
 
 ## Examples
 
-See the `examples/` directory for more comprehensive usage examples.
+See the `devpossible_ton_samples/examples/` directory for more usage examples.
 
 ## Testing
 

@@ -9,14 +9,14 @@ from .ton_schema import (
     TonPropertySchema,
     TonSchemaDefinition,
     TonSchemaCollection,
-    TonEnumDefinition
+    TonEnumDefinition,
 )
 
 __all__ = [
-    'ValidationRuleType',
-    'TonValidationRule',
-    'TonPropertySchema',
-    'TonSchemaDefinition',
-    'TonSchemaCollection',
-    'TonEnumDefinition'
+    "ValidationRuleType",
+    "TonValidationRule",
+    "TonPropertySchema",
+    "TonSchemaDefinition",
+    "TonSchemaCollection",
+    "TonEnumDefinition",
 ]

@@ -19,14 +19,14 @@ import devpossible_ton as ton
 # Parse TON data
 document = ton.parse("""
 {
-  name: "My App"
-  version: "1.0.0"
+  name = "My App",
+  version = "1.0.0"
 }
 """)
 
 # Access data
 root = document.get_root()
-print(root.get('name'))  # "My App"
+print(root['name'])  # "My App"
 
 # Serialize back to TON
 serialized = ton.serialize(document)
@@ -34,13 +34,13 @@ print(serialized)
 
 # Format TON files
 from devpossible_ton import TonFormatter
-formatted = TonFormatter.pretty(ton_text)
+formatted = TonFormatter.pretty(serialized)
 ```
 
 ## Features
 
-- ✅ Full TON specification parser with async support
-- ✅ Comprehensive schema validation with 30+ validation rule types
+- TON assignments and JSON-compatible quoted keys with colons
+- Programmatic schemas and inline `#!` schemas
 - ✅ Code formatter with compact and pretty styles
 - ✅ Type annotations and hints
 - ✅ Enum and EnumSet support
@@ -51,7 +51,39 @@ formatted = TonFormatter.pretty(ton_text)
 
 ## Advanced Usage
 
+The default serializer and the `pretty()` and `compact()` presets write `=`.
+The legacy `format='compact'` and `format='pretty'` arguments retain colon
+output. Parsed comments appear in source order above the serialized document.
+Set `preserve_comments=False` to omit them. Formatting can change whitespace,
+comment placement and file hashes.
+
+Normal parsing retains the last value of a duplicate property. Use
+`ton.TonParseOptions(strict_mode=True)` for unambiguous input. Both
+`ton-validate FILE` and `ton-format FILE [-o OUTPUT]` use strict parsing.
+
+Convert to JSON with `json.dumps(document.to_json())` or
+`json.dumps(document.get_root(), cls=ton.TonJSONEncoder)`. Importing the
+package leaves the Python JSON encoder unchanged.
+
 ### Schema Validation
+
+Parsing retains embedded schemas. Call `validate` to evaluate them. Passing an
+explicit schema selects it instead. A header reference never loads an external
+schema automatically.
+
+```python
+import devpossible_ton as ton
+
+doc = ton.parse('{(ldl) id = 1}\n#! {(ldl) /id = string(required) }')
+result = ton.validate(doc)
+assert not result.is_valid
+print(result.errors)
+```
+
+Embedded schemas support class-specific and root definitions, slash paths,
+wildcard object keys, scalar types, arrays, required fields, numeric ranges,
+length and count limits, uniqueness, and common formats. Unsupported inline
+rules raise `TonParseError`.
 
 ```python
 from devpossible_ton import (
@@ -73,6 +105,7 @@ schema.add_property('name', name_prop)
 
 ```python
 from devpossible_ton import TonFormatter, TonFormatStyle
+ton_text = "{ name = 'My App' }"
 
 # Format with different styles
 compact = TonFormatter.compact(ton_text)
@@ -81,7 +114,7 @@ sorted_output = TonFormatter.sorted(ton_text)
 
 # Async formatting
 import asyncio
-formatted = await TonFormatter.format_file_async('input.ton', TonFormatStyle.PRETTY)
+formatted = asyncio.run(TonFormatter.format_file_async('input.ton', TonFormatStyle.PRETTY))
 ```
 
 ### Serialization Options

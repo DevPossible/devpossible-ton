@@ -41,4 +41,4 @@ class TonEnum:
         """String representation."""
         if self.is_single_value:
             return f"|{self.values[0]}|"
-        return ''.join(f"|{v}" for v in self.values) + '|'
+        return "".join(f"|{v}" for v in self.values) + "|"

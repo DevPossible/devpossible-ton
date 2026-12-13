@@ -4,20 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "devpossible-ton"
-version = "0.1.3"
+dynamic = ["version", "license"]
 authors = [
     { name = "DevPossible, LLC", email = "support@devpossible.com" }
 ]
 description = "Python library for parsing, validating, and serializing TON (Text Object Notation) files"
 readme = "README.md"
 requires-python = ">=3.8"
-license = { text = "MIT" }
 keywords = ["ton", "parser", "serializer", "validator", "schema", "configuration", "data-format"]
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Topic :: Software Development :: Libraries :: Python Modules",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.8",
     "Programming Language :: Python :: 3.9",
@@ -27,11 +25,14 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 
+[project.scripts]
+ton-validate = "devpossible_ton.cli:validate"
+ton-format = "devpossible_ton.cli:format"
+
 [project.urls]
-Homepage = "https://github.com/DevPossible/DevPossible.Ton"
-Documentation = "https://github.com/DevPossible/DevPossible.Ton/wiki"
-Repository = "https://github.com/DevPossible/DevPossible.Ton.git"
-Issues = "https://github.com/DevPossible/DevPossible.Ton/issues"
+Homepage = "https://tonspec.com"
+Documentation = "https://tonspec.com/syntax-grammar"
+Repository = "https://gitlab.devpossible.com/devpossible/opensource/devpossible-ton"
 
 [project.optional-dependencies]
 dev = [
@@ -53,7 +54,7 @@ profile = "black"
 line_length = 100
 
 [tool.mypy]
-python_version = "0.1.3"
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true

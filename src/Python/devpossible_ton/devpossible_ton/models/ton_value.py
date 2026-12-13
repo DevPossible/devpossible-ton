@@ -16,11 +16,12 @@ class TonValue:
     def get_value(self) -> Any:
         """Get the value."""
         # Convert date strings to datetime objects if type hint is 'date'
-        if self.type_hint == 'date' and isinstance(self.value, str):
+        if self.type_hint == "date" and isinstance(self.value, str):
             from datetime import datetime
+
             try:
-                return datetime.fromisoformat(self.value.replace('Z', '+00:00'))
-            except:
+                return datetime.fromisoformat(self.value.replace("Z", "+00:00"))
+            except ValueError:
                 return self.value
         return self.value
 
@@ -34,7 +35,7 @@ class TonValue:
             return self.type_hint
 
         if self.value is None:
-            return 'null'
+            return "null"
 
         return type(self.value).__name__
 
