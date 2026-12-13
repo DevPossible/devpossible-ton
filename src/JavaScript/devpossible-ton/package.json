@@ -42,7 +42,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/DevPossible/DevPossible.Ton.git"
+    "url": "https://github.com/DevPossible/devpossible-ton.git",
+    "directory": "src/JavaScript/devpossible-ton"
   },
   "keywords": [
     "ton",
@@ -58,7 +59,7 @@
   "author": "DevPossible, LLC <support@devpossible.com>",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/DevPossible/DevPossible.Ton/issues",
+    "url": "https://github.com/DevPossible/devpossible-ton/issues",
     "email": "support@devpossible.com"
   },
   "homepage": "https://tonspec.com",

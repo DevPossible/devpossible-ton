@@ -32,7 +32,7 @@ ton-format = "devpossible_ton.cli:format"
 [project.urls]
 Homepage = "https://tonspec.com"
 Documentation = "https://tonspec.com/syntax-grammar"
-Repository = "https://gitlab.devpossible.com/devpossible/opensource/devpossible-ton"
+Repository = "https://github.com/DevPossible/devpossible-ton"
 
 [project.optional-dependencies]
 dev = [

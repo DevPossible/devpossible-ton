@@ -79,8 +79,10 @@ try {
                     }
                 }
                 Invoke-TonCommand $venv @('--version')
+                # 30.x imports list[str], which requires Python 3.9.
                 Invoke-TonCommand $venv @('-m', 'pip', 'install', 'build', 'wheel', 'setuptools>=61',
-                    'gherkin-official', '-e', './src/Python/devpossible_ton[dev]')
+                    "gherkin-official==29.0.0; python_version < '3.9'",
+                    "gherkin-official; python_version >= '3.9'", '-e', './src/Python/devpossible_ton[dev]')
             }
             Go {
                 Invoke-TonCommand go @('-C', 'src/Go', 'mod', 'download')

@@ -12,7 +12,7 @@
     <Copyright>Copyright © 2024 DevPossible, LLC. All rights reserved.</Copyright>
     <Description>A robust parser and serializer library for the TON (Text Object Notation) file format with schema validation support. Full specification at https://tonspec.com. ALPHA RELEASE: Core functionality is complete but API may change before stable 1.0 release.</Description>
     <PackageTags>ton;tonspec;parser;serializer;validation;schema;configuration</PackageTags>
-    <RepositoryUrl>https://github.com/DevPossible/DevPossible.Ton</RepositoryUrl>
+    <RepositoryUrl>https://github.com/DevPossible/devpossible-ton</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://tonspec.com</PackageProjectUrl>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
