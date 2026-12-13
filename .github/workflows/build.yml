@@ -6,73 +6,61 @@ on:
   pull_request:
     branches: [ main, dev ]
 
+permissions:
+  contents: read
+
 jobs:
-  build-csharp:
-    name: Build and Test C#
+  validate:
     runs-on: ubuntu-latest
-    
+    defaults:
+      run:
+        shell: pwsh
     steps:
-    - uses: actions/checkout@v4
-    
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: '8.0.x'
-    
-    - name: Restore dependencies
-      run: dotnet restore src/CSharp/DevPossible.Ton/DevPossible.Ton.csproj
-    
-    - name: Build
-      run: dotnet build src/CSharp/DevPossible.Ton/DevPossible.Ton.csproj --configuration Release --no-restore
-    
-    - name: Test
-      run: dotnet test src/CSharp/DevPossible.Ton.Tests/DevPossible.Ton.Tests.csproj --configuration Release --verbosity normal --filter "FullyQualifiedName!~Performance"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+          cache-dependency-path: src/JavaScript/devpossible-ton/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+          cache: false
+      - name: Prepare Rust tools
+        run: |
+          rustup default stable
+          if ($LASTEXITCODE) { throw 'Rust setup failed.' }
+          rustup component add rustfmt clippy
+      - name: Restore dependencies
+        run: ./initialize.ps1 -Python (Get-Command python).Source
+      - name: Verify requirements, lint, build, test and package
+        run: ./pack.ps1
+      - name: Verify the checkout is unchanged
+        run: git diff --exit-code HEAD
 
-  build-javascript:
-    name: Build and Test JavaScript
-    runs-on: ubuntu-latest
-    
-    steps:
-    - uses: actions/checkout@v4
-    
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '20.x'
-    
-    - name: Install dependencies
-      working-directory: src/JavaScript/devpossible-ton
-      run: npm ci
-    
-    - name: Build
-      working-directory: src/JavaScript/devpossible-ton
-      run: npm run build
-    
-    - name: Test
-      working-directory: src/JavaScript/devpossible-ton
-      run: npm test -- --testPathIgnorePatterns=performance
-
-  build-python:
-    name: Build and Test Python
+  python-compatibility:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.8', '3.9', '3.10', '3.11', '3.12']
-    
+        python-version: ['3.8', '3.9', '3.10', '3.11']
     steps:
-    - uses: actions/checkout@v4
-    
-    - name: Setup Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v5
-      with:
-        python-version: ${{ matrix.python-version }}
-    
-    - name: Install dependencies
-      working-directory: src/Python/devpossible_ton
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e .[dev]
-    
-    - name: Test
-      working-directory: src/Python/devpossible_ton
-      run: pytest -k "not Performance"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Restore Python dependencies
+        shell: pwsh
+        run: ./initialize.ps1 -Language Python -Python (Get-Command python).Source
+      - name: Run Python tests
+        shell: pwsh
+        run: ./test.ps1 -Language Python

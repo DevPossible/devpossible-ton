@@ -1,99 +1,120 @@
-# Update Version Script
-# Updates version.json and all package files to maintain version consistency
-# Usage: 
-#   .\update-version.ps1                    # Auto-increment patch version
-#   .\update-version.ps1 -Version "1.0.0"   # Set specific version
-#   .\update-version.ps1 [-Commit]          # Auto-increment and commit
-
+#Requires -Version 7.0
+<#
+.SYNOPSIS
+    Increment the TON package patch version, set -Version, or verify with -Check.
+.DESCRIPTION
+    -Check is read-only. -CompareTo enforces a strict increase for a release.
+    -Commit is optional and requires an unchanged index and clean target files.
+#>
+[CmdletBinding()]
 param(
-    [Parameter(Mandatory=$false)]
     [string]$Version,
-    
-    [Parameter(Mandatory=$false)]
+    [switch]$Check,
+    [string]$CompareTo,
     [switch]$Commit
 )
+$ErrorActionPreference = 'Stop'
 
-# If no version specified, read current version and auto-increment patch
-if (-not $Version) {
-    Write-Host "No version specified. Reading current version and auto-incrementing..." -ForegroundColor Yellow
-    
-    $versionJson = Get-Content "version.json" | ConvertFrom-Json
-    $currentVersion = $versionJson.library_version
-    
-    Write-Host "Current version: $currentVersion" -ForegroundColor Cyan
-    
-    # Parse version (handle formats like "1.2.3" or "1.2.3-alpha")
-    if ($currentVersion -match '^(\d+)\.(\d+)\.(\d+)(.*)$') {
-        $major = [int]$matches[1]
-        $minor = [int]$matches[2]
-        $patch = [int]$matches[3]
-        $suffix = $matches[4]
-        
-        # Increment patch version
-        $patch++
-        
-        # Rebuild version string
-        $Version = "$major.$minor.$patch$suffix"
-        
-        Write-Host "New version: $Version" -ForegroundColor Green
-    } else {
-        Write-Error "Could not parse current version: $currentVersion"
-        exit 1
+function Get-TonVersions([string]$Value) {
+    # Limit releases to versions with unambiguous NuGet, npm and PyPI spellings.
+    $number = '(?:0|[1-9][0-9]*)'
+    if ($Value -cnotmatch "\A(?<base>$number\.$number\.$number)(?:-(?<stage>alpha|beta|rc)(?:\.(?<seq>[1-9][0-9]*))?)?\z") {
+        throw 'Expected major.minor.patch with optional -alpha, -beta or -rc and positive .N suffix.'
+    }
+    $py = $Matches.base
+    if ($Matches.stage) {
+        $py += @{alpha='a'; beta='b'; rc='rc'}[$Matches.stage]
+        $py += if ($Matches.seq) { $Matches.seq } else { '0' }
+    }
+    [PSCustomObject]@{ Version = $Value; PythonVersion = $py }
+}
+
+function Assert-TonVersion([string]$Path, [string]$Actual, [string]$Expected) {
+    if ($Actual -cne $Expected) {
+        throw "Version mismatch in $Path. Expected $Expected, found '$Actual'."
     }
 }
 
-Write-Host "`nUpdating library version to: $Version" -ForegroundColor Green
+Push-Location -LiteralPath $PSScriptRoot
+try {
+    $cs = 'src/CSharp/DevPossible.Ton/DevPossible.Ton.csproj'
+    $doc = 'src/CSharp/DevPossible.Ton/README.md'
+    $js = 'src/JavaScript/devpossible-ton'
+    $py = 'src/Python/devpossible_ton/setup.py'
+    $paths = @('version.json', $cs, $doc, "$js/package.json", "$js/package-lock.json", $py)
+    $text = @{}
+    foreach ($path in $paths) { $text[$path] = Get-Content -Raw -LiteralPath $path }
+    $current = Get-TonVersions ($text['version.json'] | ConvertFrom-Json).library_version
+    $setupPattern = '(?m)\bversion\s*=\s*"([^"]+)"'
+    $docPattern = '(?<=<PackageReference Include="DevPossible\.Ton" Version=")[^"]+'
+    if ([regex]::Matches($text[$py], $setupPattern).Count -ne 1) {
+        throw "Expected exactly one package version in $py."
+    }
+    if ($Check) {
+        if ($Commit) { throw '-Check cannot commit.' }
+        if ($Version) { Assert-TonVersion 'version.json' $current.Version $Version }
+        if ($CompareTo) {
+            $previous = Get-TonVersions $CompareTo
+            if ([semver]$current.Version -le [semver]$previous.Version) {
+                throw "Release $($current.Version) must be newer than $CompareTo."
+            }
+        }
+        $project = ([xml]$text[$cs]).Project.PropertyGroup
+        Assert-TonVersion "$cs Version" $project.Version $current.Version
+        Assert-TonVersion "$cs PackageVersion" $project.PackageVersion $current.Version
+        Assert-TonVersion $doc ([regex]::Match($text[$doc], $docPattern).Value) $current.Version
+        $package = $text["$js/package.json"] | ConvertFrom-Json
+        $lock = $text["$js/package-lock.json"] | ConvertFrom-Json -AsHashtable
+        Assert-TonVersion "$js/package.json" $package.version $current.Version
+        Assert-TonVersion "$js/package-lock.json" $lock.version $current.Version
+        Assert-TonVersion 'npm lock root' $lock.packages[''].version $current.Version
+        Assert-TonVersion $py ([regex]::Match($text[$py], $setupPattern).Groups[1].Value) $current.PythonVersion
+        return $current
+    }
 
-# Update version.json
-$versionJson = Get-Content "version.json" | ConvertFrom-Json
-$versionJson.library_version = $Version
-$versionJson | ConvertTo-Json | Set-Content -Path "version.json"
-Write-Host "✓ Updated version.json (library_version)" -ForegroundColor Green
+    if ($CompareTo) { throw '-CompareTo requires -Check.' }
+    if (-not $Version) {
+        $old = [semver]$current.Version
+        $Version = "$($old.Major).$($old.Minor).$($old.Patch + 1)"
+        if ($old.PreReleaseLabel) { $Version += "-$($old.PreReleaseLabel)" }
+    }
+    $target = Get-TonVersions $Version
+    if ($Commit) {
+        $changed = git status --porcelain -- @paths
+        if ($LASTEXITCODE -ne 0 -or $changed) { throw 'Commit requires clean version files.' }
+        git diff --cached --quiet
+        if ($LASTEXITCODE -ne 0) { throw 'Commit requires an empty index.' }
+    }
 
-# Convert to Python version format (1.0.0-alpha -> 1.0.0a0)
-$pythonVersion = $Version -replace '-alpha', 'a0' -replace '-beta', 'b0' -replace '-rc', 'rc'
+    $new = @{
+        'version.json' = $text['version.json'] -replace '("library_version"\s*:\s*")[^"]+', ('${1}' + $Version)
+        $doc = $text[$doc] -replace $docPattern, $Version
+        $py = $text[$py] -replace $setupPattern, ('version="' + $target.PythonVersion + '"')
+        $cs = $text[$cs] -replace '(?<=<Version>)[^<]+', $Version -replace '(?<=<PackageVersion>)[^<]+', $Version
+    }
+    try {
+        # npm owns both the manifest and the lockfile. Never run package hooks here.
+        npm --prefix $js version $Version --no-git-tag-version --ignore-scripts --allow-same-version
+        if ($LASTEXITCODE -ne 0) { throw 'npm version failed.' }
+        foreach ($path in $new.Keys) {
+            Set-Content -LiteralPath $path -Value $new[$path] -NoNewline -Encoding utf8NoBOM
+        }
+        & $PSCommandPath -Check -Version $Version
+    }
+    catch {
+        foreach ($path in $paths) {
+            Set-Content -LiteralPath $path -Value $text[$path] -NoNewline -Encoding utf8NoBOM
+        }
+        throw
+    }
 
-# Update C# project file
-$csprojPath = "src/CSharp/DevPossible.Ton/DevPossible.Ton.csproj"
-$csprojContent = Get-Content $csprojPath -Raw
-$csprojContent = $csprojContent -replace '<Version>.*?</Version>', "<Version>$Version</Version>"
-$csprojContent = $csprojContent -replace '<PackageVersion>.*?</PackageVersion>', "<PackageVersion>$Version</PackageVersion>"
-$csprojContent | Set-Content $csprojPath
-Write-Host "✓ Updated $csprojPath" -ForegroundColor Green
-
-# Update JavaScript package.json
-$packageJsonPath = "src/JavaScript/devpossible-ton/package.json"
-$packageJson = Get-Content $packageJsonPath | ConvertFrom-Json
-$packageJson.version = $Version
-$packageJson | ConvertTo-Json -Depth 100 | Set-Content $packageJsonPath
-Write-Host "✓ Updated $packageJsonPath" -ForegroundColor Green
-
-# Update Python setup.py
-$setupPyPath = "src/Python/devpossible_ton/setup.py"
-$setupPyContent = Get-Content $setupPyPath -Raw
-$setupPyContent = $setupPyContent -replace 'version=\"[^\"]*\"', "version=`"$pythonVersion`""
-$setupPyContent | Set-Content $setupPyPath
-Write-Host "✓ Updated $setupPyPath" -ForegroundColor Green
-
-# Update C# README.md
-$csharpReadmePath = "src/CSharp/DevPossible.Ton/README.md"
-$csharpReadmeContent = Get-Content $csharpReadmePath -Raw
-$csharpReadmeContent = $csharpReadmeContent -replace 'Version=\"[^\"]*\"', "Version=`"$Version`""
-$csharpReadmeContent | Set-Content $csharpReadmePath
-Write-Host "✓ Updated $csharpReadmePath (PackageReference version)" -ForegroundColor Green
-
-Write-Host "`nVersion update complete!" -ForegroundColor Green
-Write-Host "`nNext steps:" -ForegroundColor Yellow
-Write-Host "1. Review the changes" -ForegroundColor Yellow
-Write-Host "2. Commit and push to trigger the publish workflow:" -ForegroundColor Yellow
-Write-Host "   git add version.json src/" -ForegroundColor Cyan
-Write-Host "   git commit -m 'Release version $Version'" -ForegroundColor Cyan
-Write-Host "   git push origin main" -ForegroundColor Cyan
-
-if ($Commit) {
-    Write-Host "`nCommitting changes..." -ForegroundColor Green
-    git add version.json src/
-    git commit -m "Release version $Version"
-    Write-Host "✓ Changes committed" -ForegroundColor Green
-    Write-Host "`nRun 'git push origin main' to trigger the publish workflow" -ForegroundColor Yellow
+    if ($Commit) {
+        git add -- @paths
+        if ($LASTEXITCODE -ne 0) { throw 'Failed to stage version files.' }
+        git diff --cached --check -- @paths
+        if ($LASTEXITCODE -ne 0) { throw 'Staged version changes failed git diff --check.' }
+        git commit -m "chore(release): set package version to $Version" -- @paths
+        if ($LASTEXITCODE -ne 0) { throw 'Version commit failed.' }
+    }
 }
+finally { Pop-Location }

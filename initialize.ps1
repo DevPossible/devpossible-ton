@@ -1,0 +1,111 @@
+#Requires -Version 7.0
+<#
+.SYNOPSIS
+    Restore TON's local dependencies. Use -Python to select the interpreter for a new .venv.
+.DESCRIPTION
+    The platform SDKs are prerequisites. This script only installs dependencies inside the
+    checkout and toolchain caches. Other root scripts dot-source the shared helpers below.
+#>
+[CmdletBinding()]
+param(
+    [Alias('Python')][string]$Interpreter,
+    [Alias('Language')][ValidateSet('All', 'CSharp', 'JavaScript', 'Python', 'Go', 'Rust')]
+    [string]$InitializeLanguage = 'All'
+)
+
+function Invoke-TonCommand {
+    param([string]$Program, [string[]]$Arguments)
+
+    Write-Verbose "$Program $($Arguments -join ' ')"
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Program $($Arguments -join ' ') failed with exit code $LASTEXITCODE."
+    }
+}
+
+function Get-TonPythonPath {
+    $relative = if ($IsWindows) { '.venv/Scripts/python.exe' } else { '.venv/bin/python' }
+    return Join-Path $PSScriptRoot $relative
+}
+
+function Get-TonLanguage {
+    param([string]$Selection)
+    $projects = [ordered]@{
+        CSharp     = 'src/CSharp/DevPossible.Ton/DevPossible.Ton.csproj'
+        JavaScript = 'src/JavaScript/devpossible-ton/package.json'
+        Python     = 'src/Python/devpossible_ton/pyproject.toml'
+        Go         = 'src/Go/go.mod'
+        Rust       = 'src/Rust/Cargo.toml'
+    }
+    foreach ($name in $projects.Keys) {
+        if ($Selection -notin @('All', $name)) { continue }
+        if (Test-Path -LiteralPath (Join-Path $PSScriptRoot $projects[$name]) -PathType Leaf) {
+            $name
+        } elseif ($Selection -eq 'All' -and $name -in 'Go', 'Rust') {
+            Write-Warning "$name has no project manifest yet."
+        } else {
+            throw "Missing $($projects[$name])."
+        }
+    }
+}
+
+if ($MyInvocation.InvocationName -eq '.') { return }
+
+$ErrorActionPreference = 'Stop'
+Push-Location -LiteralPath $PSScriptRoot
+try {
+    foreach ($name in Get-TonLanguage $InitializeLanguage) {
+        Write-Output "Initializing $name"
+        switch ($name) {
+            CSharp {
+                foreach ($project in 'DevPossible.Ton.Tests', 'DevPossible.Ton.Samples') {
+                    Invoke-TonCommand dotnet @('restore', "src/CSharp/$project")
+                }
+            }
+            JavaScript {
+                Invoke-TonCommand npm @('--prefix', 'src/JavaScript/devpossible-ton', 'ci')
+            }
+            Python {
+                $venv = Get-TonPythonPath
+                if (!(Test-Path -LiteralPath $venv)) {
+                    if ($Interpreter) {
+                        Invoke-TonCommand $Interpreter @('-m', 'venv', '.venv')
+                    } elseif (Get-Command python3.12 -ErrorAction SilentlyContinue) {
+                        Invoke-TonCommand python3.12 @('-m', 'venv', '.venv')
+                    } elseif ($IsWindows -and (Get-Command py -ErrorAction SilentlyContinue)) {
+                        Invoke-TonCommand py @('-3.12', '-m', 'venv', '.venv')
+                    } elseif (Get-Command uv -ErrorAction SilentlyContinue) {
+                        Invoke-TonCommand uv @('venv', '--python', '3.12', '--seed', '.venv')
+                    } else {
+                        Invoke-TonCommand python3 @('-m', 'venv', '.venv')
+                    }
+                }
+                Invoke-TonCommand $venv @('--version')
+                Invoke-TonCommand $venv @('-m', 'pip', 'install', 'build', 'wheel', 'setuptools>=61',
+                    'gherkin-official', '-e', './src/Python/devpossible_ton[dev]')
+            }
+            Go {
+                Invoke-TonCommand go @('-C', 'src/Go', 'mod', 'download')
+            }
+            Rust {
+                Invoke-TonCommand cargo @('fetch', '--locked', '--manifest-path', 'src/Rust/Cargo.toml')
+            }
+        }
+    }
+
+    if (Test-Path -LiteralPath '.git') {
+        $hook = Invoke-TonCommand git @('rev-parse', '--git-path', 'hooks/pre-commit')
+        $localHooks = Invoke-TonCommand git @('rev-parse', '--git-common-dir')
+        $default = Join-Path $localHooks 'hooks/pre-commit'
+        if (([IO.Path]::GetFullPath($hook, $PSScriptRoot) -ne [IO.Path]::GetFullPath($default, $PSScriptRoot)) -or
+            ((Test-Path -LiteralPath $hook) -and !(Select-String -LiteralPath $hook -SimpleMatch '# aa-sdlc: feature files' -Quiet))) {
+            Write-Warning 'Kept custom Git hooks. The same feature check runs in build.ps1 and test.ps1.'
+        } else {
+            New-Item -ItemType Directory -Path (Split-Path -Parent $hook) -Force | Out-Null
+            Copy-Item -LiteralPath '.githooks/pre-commit' -Destination $hook
+            if (!$IsWindows) { Invoke-TonCommand chmod @('+x', $hook) }
+        }
+    }
+} finally {
+    Pop-Location
+}
