@@ -449,7 +449,7 @@ namespace DevPossible.Ton
             // Check for special characters or spaces
             foreach (var ch in checkName)
             {
-                if (!char.IsLetterOrDigit(ch) && ch != '_' && ch != '-')
+                if (ch > 127 || (!char.IsLetterOrDigit(ch) && ch != '_'))
                     return true;
             }
 

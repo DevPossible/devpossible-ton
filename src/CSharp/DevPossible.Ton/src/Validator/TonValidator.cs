@@ -88,80 +88,69 @@ namespace DevPossible.Ton
         private void ValidateAgainstSchema(TonObject obj, TonSchemaDefinition schema, TonSchemaCollection schemas,
             TonValidationResult result, string path, bool applyDefaults)
         {
-            // Validate all properties defined in the schema
             foreach (var propSchema in schema.Properties.Values)
             {
-                var schemaPath = propSchema.Path;
-                var value = GetValueAtPath(obj, schemaPath);
-                var fullPath = path + schemaPath.TrimStart('/');
-
-                if (applyDefaults && value == null && propSchema.GetDefaultValue() is object defaultValue)
+                foreach (var match in ResolvePath(obj, propSchema.Path, path))
                 {
-                    var segments = schemaPath.Trim('/').Split('/');
-                    var parent = obj;
-                    for (var i = 0; i < segments.Length - 1; i++)
-                        parent = parent?.GetProperty(segments[i])?.Value as TonObject;
-                    if (parent != null)
+                    var value = match.Value;
+                    if (applyDefaults && value == null && match.Parent != null &&
+                        propSchema.GetDefaultValue() is object defaultValue)
                     {
                         value = TonValue.From(defaultValue);
-                        parent.SetProperty(segments.Last(), value);
+                        match.Parent.SetProperty(match.Name, value);
                     }
-                }
 
-                // Check if required property is missing
-                if (propSchema.IsRequired && (value == null || value.IsUndefined))
-                {
-                    // Use the simple property name for backwards compatibility with existing tests
-                    var simpleName = schemaPath.TrimStart('/').Split('/').LastOrDefault() ?? schemaPath;
-                    result.AddError($"Required property '{simpleName}' is missing", fullPath);
-                    continue;
-                }
+                    if (value == null || value.IsUndefined)
+                    {
+                        if (propSchema.IsRequired)
+                            result.AddError($"Required property '{match.Name}' is missing", match.Path);
+                        continue;
+                    }
 
-                // Validate property if it exists
-                if (value != null && !value.IsUndefined)
-                {
-                    ValidateProperty(value, propSchema, schemas, result, fullPath);
+                    ValidateProperty(value, propSchema, schemas, result, match.Path);
                 }
             }
         }
 
-        private TonValue? GetValueAtPath(TonObject obj, string path)
+        private static IEnumerable<(TonValue? Value, TonObject? Parent, string Name, string Path)> ResolvePath(
+            TonObject obj, string schemaPath, string rootPath)
         {
-            // Remove leading slash if present
-            path = path.TrimStart('/');
-
-            // Split path into segments
-            var segments = path.Split('/');
-            TonObject? current = obj;
-            TonValue? value = null;
-
-            for (int i = 0; i < segments.Length; i++)
+            var segments = schemaPath.Trim('/').Split('/');
+            var current = new List<(TonValue? Value, TonObject? Parent, string Name, string Path)>
             {
-                var segment = segments[i];
+                (TonValue.From(obj), null, "", rootPath.TrimEnd('/'))
+            };
 
-                if (current == null)
-                    return null;
-
-                // Get property from current object
-                value = current.GetProperty(segment);
-
-                // If this is not the last segment, we need to traverse deeper
-                if (i < segments.Length - 1)
+            foreach (var segment in segments)
+            {
+                var next = new List<(TonValue?, TonObject?, string, string)>();
+                foreach (var match in current)
                 {
-                    // Check if value is an object we can traverse into
-                    if (value?.Value is TonObject nestedObj)
+                    var parent = match.Value?.Value as TonObject;
+                    var items = match.Value?.Value as List<TonValue>;
+                    var prefix = match.Path + "/";
+                    if (segment == "*" && parent != null)
                     {
-                        current = nestedObj;
+                        foreach (var property in parent.Properties)
+                            next.Add((property.Value, parent, property.Key, prefix + property.Key));
+                    }
+                    else if (segment == "*" && items != null)
+                    {
+                        for (var i = 0; i < items.Count; i++)
+                            next.Add((items[i], null, i.ToString(CultureInfo.InvariantCulture), prefix + i));
                     }
                     else
                     {
-                        // Can't traverse deeper - path doesn't exist
-                        return null;
+                        var value = parent?.GetProperty(segment);
+                        if (items != null && int.TryParse(segment, NumberStyles.None, CultureInfo.InvariantCulture,
+                            out var index) && index < items.Count)
+                            value = items[index];
+                        next.Add((value, parent, segment, prefix + segment));
                     }
                 }
+                current = next;
             }
-
-            return value;
+            return current;
         }
 
         private void ValidateProperty(TonValue value, TonPropertySchema schema, TonSchemaCollection schemas,

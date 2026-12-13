@@ -17,7 +17,7 @@ namespace DevPossible.Ton
         /// <summary>
         /// Property validation rules
         /// </summary>
-        public Dictionary<string, TonPropertySchema> Properties { get; set; } = new Dictionary<string, TonPropertySchema>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, TonPropertySchema> Properties { get; set; } = new Dictionary<string, TonPropertySchema>(StringComparer.Ordinal);
 
         /// <summary>
         /// Creates a new schema definition

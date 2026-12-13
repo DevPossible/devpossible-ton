@@ -19,7 +19,7 @@ namespace DevPossible.Ton
         /// <summary>
         /// Properties of this object (with optional @ prefix)
         /// </summary>
-        public Dictionary<string, TonValue> Properties { get; set; } = new Dictionary<string, TonValue>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, TonValue> Properties { get; set; } = new Dictionary<string, TonValue>(StringComparer.Ordinal);
 
         /// <summary>
         /// Child objects contained within this object

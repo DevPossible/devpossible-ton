@@ -14,6 +14,8 @@ namespace DevPossible.Ton.Lexer
         private int _position;
         private int _line;
         private int _column;
+        private bool _inSchema;
+        private static readonly Regex SchemaWildcard = new Regex(@"\G/\*(?=/|\s*=(?!=))");
 
         private static readonly Regex GuidPattern = new Regex(
             @"\G(\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?![0-9a-fA-F-])",
@@ -78,6 +80,7 @@ namespace DevPossible.Ton.Lexer
                         return new TonToken(TonTokenType.HeaderPrefix, twoChar, startLine, startColumn);
 
                     case "#!":
+                        _inSchema = true;
                         _position += 2;
                         _column += 2;
                         return new TonToken(TonTokenType.SchemaPrefix, twoChar, startLine, startColumn);
@@ -302,8 +305,10 @@ namespace DevPossible.Ton.Lexer
                     continue;
                 }
 
-                // Skip multi-line comments
-                if (_position + 1 < _input.Length && _input[_position] == '/' && _input[_position + 1] == '*')
+                // Schema segments such as /servers/*/port and /scores/* = int
+                // share their prefix with a block comment.
+                if (_position + 1 < _input.Length && _input[_position] == '/' && _input[_position + 1] == '*' &&
+                    !(_inSchema && SchemaWildcard.IsMatch(_input, _position)))
                 {
                     var start = _position;
                     var startLine = _line;

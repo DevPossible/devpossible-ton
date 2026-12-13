@@ -7,6 +7,32 @@ namespace DevPossible.Ton.Tests.Validation
     {
         private readonly TonParser _parser = new TonParser();
 
+        // @TestID: VAL-COMPLEX-005 F-011-21
+        [Theory]
+        [InlineData("{primary={port=8080},backup={port=8081}}", null)]
+        [InlineData("{primary={port=8080},backup={port=0}}", "/servers/backup/port")]
+        [InlineData("[{port=65535},{port=65536}]", "/servers/1/port")]
+        [InlineData("[{port=1},{}]", "/servers/1/port")]
+        public void Wildcard_Paths_Check_Each_Server(string servers, string? errorPath)
+        {
+            var text = "{(config) servers=" + servers + "}\n#! {(config) /* check ports */ " +
+                "/servers/*/port=int(required,range(1,65535)) }";
+            var doc = _parser.Parse(TonFormatter.FormatString(text));
+            var result = doc.Validate();
+            if (errorPath == null)
+                result.IsValid.Should().BeTrue();
+            else
+                result.Errors.Should().ContainSingle(e => e.Path == errorPath);
+        }
+
+        // @TestID: VAL-COMPLEX-005 F-011-21
+        [Fact]
+        public void Wildcard_Can_End_A_Schema_Path()
+        {
+            const string text = "/*/comment */ {(test) scores=[0,1,2]} #! {(test) /scores/* = int(min(1)) }";
+            _parser.Parse(text).Validate().Errors.Should().ContainSingle(e => e.Path == "/scores/0");
+        }
+
         // @TestID: VAL-FORMAT-001
         // @TestID: VAL-FORMAT-002
         // @TestID: VAL-FORMAT-003

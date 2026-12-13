@@ -34,6 +34,18 @@ namespace DevPossible.Ton.Tests.Integration
         }
 
         // @TestID: PRS-DUP-101 (F-012-02)
+        [Fact]
+        public void Case_Distinct_Properties_Should_Survive_Strict_And_Default_Parsing()
+        {
+            const string source = "{ id = 'a', ID = 'b', @id = 'c' }";
+            var strict = _parser.Parse(source, TonParseOptions.Strict);
+            var doc = _parser.Parse(_serializer.Serialize(strict));
+            doc.RootObject.Properties.Keys.Should().BeEquivalentTo("id", "ID", "@id");
+            doc.RootObject["id"]!.ToString().Should().Be("a");
+            doc.RootObject["ID"]!.ToString().Should().Be("b");
+            doc.RootObject["@id"]!.ToString().Should().Be("c");
+        }
+
         // @TestID: EDG-EDGE-001
         [Fact]
         public void Should_Scope_Key_Checks_To_One_Object()
@@ -100,6 +112,8 @@ namespace DevPossible.Ton.Tests.Integration
         // @TestID: PRS-KEY-101 (F-012-07)
         [Theory]
         [InlineData("__proto__")]
+        [InlineData("é")]
+        [InlineData("a-b")]
         [InlineData("id:name")]
         [InlineData("001")]
         [InlineData("null")]
@@ -110,7 +124,10 @@ namespace DevPossible.Ton.Tests.Integration
         public void Should_Roundtrip_Literal_Property_Names(string key)
         {
             var source = $"{{ \"{key}\": \"tie\" }}";
-            var doc = _parser.Parse(_serializer.Serialize(_parser.Parse(source)));
+            var serialized = _serializer.Serialize(_parser.Parse(source));
+            if (key == "é") serialized.Should().Contain("'\\u00e9'");
+            if (key == "a-b") serialized.Should().Contain("'a-b'");
+            var doc = _parser.Parse(serialized);
             doc.RootObject.Properties.Keys.Should().Equal(key);
             doc.RootObject[key]!.ToString().Should().Be("tie");
         }

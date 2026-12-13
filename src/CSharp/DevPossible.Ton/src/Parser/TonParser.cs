@@ -538,24 +538,20 @@ namespace DevPossible.Ton
             // Parse the property path (can be deep like /details/bio or numeric like /123)
             var pathBuilder = new System.Text.StringBuilder("/");
 
-            // Parse path segments
-            while (CurrentToken != null && CurrentToken.Type != TonTokenType.Equals)
+            // A wildcard occupies exactly one segment, just like a property name.
+            while (true)
             {
-                if (CurrentToken.Type == TonTokenType.ForwardSlash)
-                {
-                    pathBuilder.Append('/');
-                    Advance();
-                }
-                else if (CurrentToken.Type == TonTokenType.Identifier ||
-                         CurrentToken.Type == TonTokenType.Number)
-                {
-                    pathBuilder.Append(CurrentToken.Value);
-                    Advance();
-                }
-                else
-                {
+                if (CurrentToken == null ||
+                    (CurrentToken.Type != TonTokenType.Identifier && CurrentToken.Type != TonTokenType.Number &&
+                     !(CurrentToken.Type == TonTokenType.Unknown && CurrentToken.Value == "*")))
+                    throw new TonParseException("Expected schema path segment", CurrentToken);
+
+                pathBuilder.Append(CurrentToken.Value);
+                Advance();
+                if (CurrentToken?.Type != TonTokenType.ForwardSlash)
                     break;
-                }
+                pathBuilder.Append('/');
+                Advance();
             }
 
             var path = pathBuilder.ToString();
