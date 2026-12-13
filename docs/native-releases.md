@@ -30,4 +30,4 @@ cargo package --list --locked --manifest-path src/Rust/Cargo.toml
 cargo publish --dry-run --locked --manifest-path src/Rust/Cargo.toml
 ```
 
-The dry run tests packaging and compilation. Check name availability or ownership and account permissions separately. After release approval, follow the [Cargo publishing guide](https://doc.rust-lang.org/cargo/reference/publishing.html) and run the same publish command without `--dry-run` from the approved commit. Verify the published version in a new consumer with `cargo add devpossible-ton@=0.2.0-alpha.1` and the [example](../src/Rust/README.md). Treat published versions as permanent.
+GitHub Actions runs the dry run on the tagged commit and compares the resulting crate with the archive from the verification job. Only the subsequent upload step receives `CARGO_REGISTRY_TOKEN`. The [Cargo publishing guide](https://doc.rust-lang.org/cargo/reference/publishing.html) explains ownership and registry permissions. Verify the published version in a new consumer with `cargo add devpossible-ton@=0.2.0-alpha.1` and the [example](../src/Rust/README.md). Treat published versions as permanent.

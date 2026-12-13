@@ -12,7 +12,7 @@ Run these commands in PowerShell 7 at the repository root. Use a clean checkout 
 ./pack.ps1
 ```
 
-Packaging builds, lints and runs the test suite. It produces a checksum manifest and versioned archives in `.dist/<full Git commit ID>/`. Output from a dirty smoke build is ineligible for release. The publisher selects the expected NuGet package, npm tarball, Python wheel and source archive by their exact names. Go and Rust distribution use separate processes.
+Packaging builds, lints and runs the test suite. It produces a checksum manifest and versioned archives in `.dist/<full Git commit ID>/`. Output from a dirty smoke build is ineligible for release. Each hosted job verifies the checksums. The Rust job compares Cargo's dry-run archive byte for byte before publication. Go uses a separate module tag.
 
 ## Conventional Commits and release versions
 
@@ -57,11 +57,11 @@ After committing, run `./pack.ps1` on the clean release candidate. Recheck the p
 - `build.yml` runs repository checks on pushes and pull requests to `main` and `dev`. `version-check.yml` checks history, validates package versions and runs isolated Git regression tests. A development branch can retain the last tagged version until the release is prepared.
 - `publish.yml` runs on a pushed root version tag or a manual dispatch against a tag. The commit must already be on `main`. Preserve release ancestry when merging. A squash or rebase changes the tested commit identity. Recalculate and retest if history changes.
 - The tag must agree with the calculated version and all package metadata. The workflow builds and checks the tagged commit once and passes those archives to the publishing job. Python 3.8 through 3.11 must pass alongside the full Python 3.12 build.
-- Uploads cover NuGet, npm and PyPI. npm uses `next` for prerelease versions. The GitHub release uses the existing tag after all three uploads succeed. Versions beginning with `0.` or containing a prerelease label are marked as GitHub prereleases.
+- Uploads cover NuGet, npm, PyPI and crates.io. npm uses `next` for prerelease versions. The GitHub release uses the existing tag after all four uploads succeed. Versions beginning with `0.` or containing a prerelease label are marked as GitHub prereleases. Go distribution uses a matching subdirectory tag.
 
 ## Credentials and recovery
 
-Set the GitHub Actions secrets `NUGET_API_KEY`, `NPM_TOKEN` and `PYPI_API_TOKEN` with permissions for these packages only. The upload step passes them as `NUGET_API_KEY`, `NPM_TOKEN` and `PYPI_TOKEN`. Only the GitHub release job receives write access to repository contents.
+Set the GitHub Actions secrets `NUGET_API_KEY`, `NPM_TOKEN`, `PYPI_API_TOKEN` and `CARGO_REGISTRY_TOKEN` with permissions for these packages only. Each registry receives a separate hosted job. Only its upload step gets its credential. Re-run failed jobs after correcting a credential, preserving the checked artifacts from the same workflow run. Only the GitHub release job receives write access to repository contents.
 
 A local rehearsal after a clean pack can run `./publish.ps1 -SkipBuild -DryRun` without credentials. This validates artifact selection and hashes. It does not upload anything or check registry permissions. For actual publication the local script also needs Twine on the selected Python interpreter. Test mode requires an explicit non-production npm registry whenever JavaScript is selected. A failed upload or duplicate version stops the process.
 
