@@ -247,24 +247,19 @@ export class TonLexer {
   }
 
   private processMultilineString(value: string): string {
-    const lines = value.split('\n');
-    if (lines.length === 0) return value;
-
-    // Remove leading and trailing empty lines
-    while (lines.length > 0 && lines[0].trim() === '') lines.shift();
-    while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
-
-    if (lines.length === 0) return '';
-
-    // Find minimum indentation
-    const minIndent = Math.min(
-      ...lines
-        .filter(line => line.trim().length > 0)
-        .map(line => line.match(/^(\s*)/)?.[0].length || 0)
-    );
-
-    // Remove common indentation
-    return lines.map(line => line.substring(minIndent)).join('\n');
+    const lines = value.replace(/\r\n?/g, '\n').split('\n');
+    let first = -1;
+    let last = -1;
+    let minIndent = Infinity;
+    for (let i = 0; i < lines.length; i++) {
+      const indent = lines[i].search(/\S/);
+      if (indent === -1) continue;
+      if (first === -1) first = i;
+      last = i;
+      minIndent = Math.min(minIndent, indent);
+    }
+    if (first === -1) return '\n'.repeat(lines.length - 1);
+    return lines.slice(first, last + 1).map(line => line.substring(minIndent)).join('\n');
   }
 
   private scanTemplateString(): Token {

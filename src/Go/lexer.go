@@ -158,6 +158,9 @@ func dedent(text string) string {
 	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {
 		lines = lines[1:]
 	}
+	if len(lines) == 0 {
+		return strings.Repeat("\n", strings.Count(text, "\n"))
+	}
 	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
 		lines = lines[:len(lines)-1]
 	}

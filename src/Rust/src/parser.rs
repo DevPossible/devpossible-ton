@@ -366,6 +366,9 @@ pub(crate) fn number(s: &str) -> Option<Number> {
 }
 
 fn dedent(s: &str) -> String {
+    if s.trim().is_empty() {
+        return "\n".repeat(s.matches('\n').count());
+    }
     let mut lines: Vec<_> = s.lines().collect();
     if lines.first().is_some_and(|line| line.trim().is_empty()) {
         lines.remove(0);

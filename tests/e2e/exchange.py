@@ -39,6 +39,8 @@ def fixtures(examples):
     # @TestID: PRS-SYNTAX-101 F-012-01
     yield Case("TON assignment", '{ id = "tie" }', {"id": "tie"})
     yield Case("JSON member", '{"id": "tie"}', {"id": "tie"})
+    # @TestID: MLS-EDGE-008 F-006-19
+    yield Case("blank lines", '{text = """\n\n\n  """}', {"text": "\n\n\n"})
     # @TestID: PRS-DUP-101 F-012-02
     yield Case("separate scopes", "{ items = [{id=1}, {id=2}] }", {"items": [{"id": 1}, {"id": 2}]})
     # @TestID: SER-COMMENT-101 F-012-03

@@ -523,23 +523,11 @@ namespace DevPossible.Ton.Lexer
             if (lines.Count == 1)
                 return lines[0];
 
-            // Remove leading and trailing empty lines
-            var trimmedLines = new List<string>(lines);
-
-            // Remove leading empty lines
-            while (trimmedLines.Count > 0 && string.IsNullOrWhiteSpace(trimmedLines[0]))
-            {
-                trimmedLines.RemoveAt(0);
-            }
-
-            // Remove trailing empty lines
-            while (trimmedLines.Count > 0 && string.IsNullOrWhiteSpace(trimmedLines[trimmedLines.Count - 1]))
-            {
-                trimmedLines.RemoveAt(trimmedLines.Count - 1);
-            }
-
-            if (trimmedLines.Count == 0)
-                return string.Empty;
+            var first = lines.FindIndex(line => !string.IsNullOrWhiteSpace(line));
+            if (first < 0)
+                return new string('\n', lines.Count - 1);
+            var last = lines.FindLastIndex(line => !string.IsNullOrWhiteSpace(line));
+            var trimmedLines = lines.GetRange(first, last - first + 1);
 
             if (trimmedLines.Count == 1)
                 return trimmedLines[0];
