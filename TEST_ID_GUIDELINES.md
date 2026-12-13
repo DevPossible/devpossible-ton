@@ -104,7 +104,7 @@ When working with tests:
 Test IDs should be tracked to ensure uniqueness. When adding new tests:
 1. Check existing IDs in the category
 2. Use next sequential number
-3. Document new ID in Gherkin file first
+3. Add the ID as a tag on the [AA-SDLC feature page](https://devpossible.atlassian.net/wiki/spaces/TF/pages/65962011), alongside the TON ticket. Give the scenario its next permanent F-nnn-nn ID and pull the approved page with `./scripts/Sync-Requirements.ps1`.
 4. Reference in all implementations
 
 ## Benefits of Test IDs
@@ -118,7 +118,7 @@ Test IDs should be tracked to ensure uniqueness. When adding new tests:
 ## Validation Rules
 
 - Test IDs must be unique across entire test suite
-- Format must follow: `[A-Z]{3}-[A-Z]+-[0-9]{3}`
+- Use `[A-Z]{3}-[A-Z0-9]+-[0-9]{3}` (including the existing I18N category).
 - Must appear in both Gherkin and implementation
 - Sequential numbering within category/subcategory
 

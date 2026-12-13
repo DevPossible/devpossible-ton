@@ -1,0 +1,101 @@
+# aa.config.yaml (project scope), written by aa init. See https://aasdlc.com and docs/formats.md.
+# conventions.ticket.project is the ONE ticket project this repository maps to (O-09).
+# Edit freely; aa init never overwrites this file.
+version: 1
+scope: project
+targets:
+  - codex
+stack:
+  description: TON libraries and shared Gherkin contracts
+  languages: [CSharp, TypeScript, Python, PowerShell]
+  platforms: [Windows, Linux, macOS]
+  containers: false
+tools:
+  - { name: Jira, category: ticket }
+  - { name: Confluence, category: knowledge }
+  - name: Git
+    category: source-control
+    version: '2.0'
+    check: git --version
+    install: { windows: winget install Git.Git, macos: brew install git, linux: sudo apt-get install git }
+  - name: PowerShell
+    category: shell
+    version: '7.0'
+    check: pwsh --version
+    install: { windows: winget install Microsoft.PowerShell, macos: brew install --cask powershell, linux: sudo apt-get install powershell }
+  - name: .NET SDK
+    language: CSharp
+    category: build
+    version: '8.0'
+    check: dotnet --version
+    install: { windows: winget install Microsoft.DotNet.SDK.8, macos: brew install --cask dotnet-sdk, linux: sudo apt-get install dotnet-sdk-8.0 }
+  - name: Node.js
+    language: TypeScript
+    category: build
+    version: '22.0'
+    check: node --version
+    install: { windows: winget install OpenJS.NodeJS.LTS, macos: brew install node, linux: sudo apt-get install nodejs npm }
+  - name: Python
+    language: Python
+    category: build
+    version: '3.12'
+    check: python --version
+    install: { windows: winget install Python.Python.3.12, macos: brew install python@3.12, linux: sudo apt-get install python3.12 python3.12-venv }
+conventions:
+  ticket:
+    project: TON
+    filter: project = TON
+    url: https://devpossible.atlassian.net/jira/software/projects/TON
+    pattern: TON-\d+
+    tag: '@{id}'
+    kinds:
+      bug: Bug
+      epic: Epic
+      spike: Task
+      story: Story
+      task: Subtask
+    states:
+      accepted: Accepted
+      done: Done
+      in-progress: In Progress
+      in-review: In Review
+      new: To Do
+      planned: Planned
+      refined: Refined
+  knowledge:
+    space: TF
+    root: https://devpossible.atlassian.net/wiki/spaces/TF/pages/65961985
+    url: https://devpossible.atlassian.net/wiki/spaces/TF
+    sections:
+      architecture: Architecture
+      guides: Guides
+      operations: Operations
+      overview: Overview
+      releases: Releases
+      requirements: Requirements
+  branch:
+    pattern: '{type}/{id}-{slug}'
+  commit:
+    pattern: |-
+      {type}({scope}): {subject}
+
+      {id}
+    types:
+      - feat
+      - fix
+      - docs
+      - style
+      - refactor
+      - perf
+      - test
+      - build
+      - ci
+      - chore
+folders:
+  decisions: docs/decisions
+  documents: docs
+  features: test/gherkin
+  knowledge: docs/knowledge
+  scripts: scripts
+  source: src
+  tests: tests

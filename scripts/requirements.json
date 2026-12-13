@@ -1,0 +1,50 @@
+{
+  "arrays": {
+    "id": "65568868",
+    "feature": "F-001"
+  },
+  "edge-cases": {
+    "id": "65929264",
+    "feature": "F-002"
+  },
+  "formatter": {
+    "id": "65896470",
+    "feature": "F-003"
+  },
+  "integration": {
+    "id": "65142886",
+    "feature": "F-004"
+  },
+  "lexer": {
+    "id": "65896496",
+    "feature": "F-005"
+  },
+  "multiline-strings": {
+    "id": "65896522",
+    "feature": "F-006"
+  },
+  "numeric-properties": {
+    "id": "65863734",
+    "feature": "F-007"
+  },
+  "parser": {
+    "id": "65732690",
+    "feature": "F-008"
+  },
+  "performance": {
+    "id": "65568894",
+    "feature": "F-009"
+  },
+  "serializer": {
+    "id": "65306766",
+    "feature": "F-010"
+  },
+  "validator": {
+    "id": "65929290",
+    "feature": "F-011"
+  },
+  "conformance": {
+    "id": "65175657",
+    "feature": "F-012"
+  }
+}

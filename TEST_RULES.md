@@ -4,6 +4,8 @@
 
 ## Core Testing Principles
 
+The [AA-SDLC requirements pages](https://devpossible.atlassian.net/wiki/spaces/TF/pages/65962011) own the scenarios. See [the pull and verification workflow](test/gherkin/README.md). Keep the legacy TestID and AA scenario ID together in new tests.
+
 ### 1. NEVER Reduce Test Functionality
 - **DO NOT** simplify tests to make them pass
 - **DO NOT** remove assertions to avoid failures

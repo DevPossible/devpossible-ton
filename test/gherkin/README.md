@@ -1,6 +1,10 @@
 # TON Gherkin Test Specifications
 
-This directory contains Gherkin feature files that define the behavior specifications for TON (Text Object Notation) parsers, serializers, validators, and related functionality. These feature files serve as language-agnostic test specifications that can be implemented in any programming language.
+This directory contains generated snapshots of [TON Requirements](https://devpossible.atlassian.net/wiki/spaces/TF/pages/65962011). Each scenario has an AA-SDLC ID, a Jira ticket and a stable TestID. The page URL, version and checksum identify what was pulled. See [TON-2](https://devpossible.atlassian.net/browse/TON-2).
+
+Run `./scripts/Test-Requirements.ps1` after initialization for offline validation. Run `./scripts/Sync-Requirements.ps1 -Check` with the Atlassian CLI signed into devpossible.atlassian.net to compare against live pages. Omit `-Check` to regenerate snapshots after an approved page change. The build and pre-commit checks need no Atlassian credentials.
+
+AA-SDLC 0.6 rejects doc strings and step tables during import. TON encodes each in its step cell as a final `[doc]` or `[table]` marker and a JSON string containing the argument, with newlines escaped as `\n`. The pull script uses AA's Approved filter, restores native Gherkin arguments and TestID comments, then recomputes the AA checksum. Backtick fences keep TON triple quotes inside the example. The initial migration joined nonstandard Or and Unless continuations onto their preceding steps.
 
 ## Purpose
 
@@ -14,6 +18,8 @@ These Gherkin files provide:
 ## Feature Files
 
 ### Core Functionality
+
+- **`conformance.feature`** - Shared interchange, editing, validation and package consumer scenarios
 
 - **`lexer.feature`** - Token generation from raw TON input
   - Basic tokenization
@@ -169,11 +175,11 @@ Not all implementations may support every feature immediately. Consider these co
 ## Contributing
 
 When adding new test cases:
-1. Place them in the appropriate feature file
+1. Edit the feature page under Requirements and link its TON ticket. Register new page IDs and filenames in `scripts/requirements.json`. Never edit generated files.
 2. Follow the existing scenario format
 3. Provide clear, unambiguous specifications
 4. Include both positive and negative test cases
-5. Document any special requirements
+5. After approval, pull and verify the feature. Reference both IDs in runtime tests. Syntax checks alone cannot prove runtime behavior.
 
 ## Test Coverage
 

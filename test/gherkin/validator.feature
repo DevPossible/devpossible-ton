@@ -1,3 +1,6 @@
+# Generated from the knowledge base page https://devpossible.atlassian.net/wiki/spaces/TF/pages/65929290 (version 1). Do not edit: change the page, then pull it.
+# Checksum: sha256:e84757b66fd46283b264abca1413fd2550c376fc9679d6a22f844a5d08156a8b
+@F-011
 Feature: TON Schema Validator
   As a TON validator
   I need to validate documents against schemas
@@ -7,7 +10,7 @@ Feature: TON Schema Validator
     Given a TON validator instance
 
   # @TestID: VAL-BASIC-001
-  # Test validation of required properties
+  @TON-2 @VAL-BASIC-001 @F-011-01
   Scenario: Validate required properties
     Given a schema requiring property "name"
     When I validate an object with property "name" = "John"
@@ -16,7 +19,7 @@ Feature: TON Schema Validator
     Then validation should fail with error "Required property 'name' is missing"
 
   # @TestID: VAL-BASIC-002
-  # Test validation of property data types
+  @TON-2 @VAL-BASIC-002 @F-011-02
   Scenario: Validate property types
     Given a schema defining "age" as integer
     When I validate an object with "age" = 30
@@ -25,7 +28,7 @@ Feature: TON Schema Validator
     Then validation should fail with error "Property 'age' must be of type integer"
 
   # @TestID: VAL-BASIC-003
-  # Test validation of string length constraints
+  @TON-2 @VAL-BASIC-003 @F-011-03
   Scenario: Validate string constraints
     Given a schema for "name" with:
       | constraint | value |
@@ -40,7 +43,7 @@ Feature: TON Schema Validator
     Then validation should fail with error "String length must not exceed 50"
 
   # @TestID: VAL-BASIC-004
-  # Test validation of number range constraints
+  @TON-2 @VAL-BASIC-004 @F-011-04
   Scenario: Validate number constraints
     Given a schema for "age" with:
       | constraint | value |
@@ -55,7 +58,7 @@ Feature: TON Schema Validator
     Then validation should fail with error "Value must not exceed 150"
 
   # @TestID: VAL-BASIC-005
-  # Test validation of enum value constraints
+  @TON-2 @VAL-BASIC-005 @F-011-05
   Scenario: Validate enum values
     Given a schema defining "status" as enum with values ["active", "inactive", "pending"]
     When I validate "status" = |active|
@@ -64,7 +67,7 @@ Feature: TON Schema Validator
     Then validation should fail with error "Value 'unknown' is not a valid enum value"
 
   # @TestID: VAL-BASIC-006
-  # Test validation of enum set constraints
+  @TON-2 @VAL-BASIC-006 @F-011-06
   Scenario: Validate enum sets
     Given a schema defining "permissions" as enumSet with values ["read", "write", "execute", "delete"]
     When I validate "permissions" = |read|write|
@@ -73,7 +76,7 @@ Feature: TON Schema Validator
     Then validation should fail with error "Value 'invalid' is not a valid enum value"
 
   # @TestID: VAL-BASIC-007
-  # Test validation of array size constraints
+  @TON-2 @VAL-BASIC-007 @F-011-07
   Scenario: Validate arrays
     Given a schema for "items" with:
       | constraint | value  |
@@ -88,7 +91,7 @@ Feature: TON Schema Validator
     Then validation should fail with error "Array must not exceed 10 elements"
 
   # @TestID: VAL-BASIC-008
-  # Test validation of array element type constraints
+  @TON-2 @VAL-BASIC-008 @F-011-08
   Scenario: Validate array element types
     Given a schema defining "numbers" as array:int
     When I validate "numbers" = [1, 2, 3]
@@ -97,18 +100,18 @@ Feature: TON Schema Validator
     Then validation should fail with error "Array element at index 1 must be of type int"
 
   # @TestID: VAL-NESTED-001
-  # Test validation of nested object structures
+  @TON-2 @VAL-NESTED-001 @F-011-09
   Scenario: Validate nested objects
     Given a schema for object with nested structure:
-      """
+      ```
       {(user)
         /name = string(required),
         /details/age = int(required, min(0)),
         /details/city = string(maxLength(50))
       }
-      """
+      ```
     When I validate:
-      """
+      ```
       {(user)
         name = 'John',
         details = {
@@ -116,11 +119,11 @@ Feature: TON Schema Validator
           city = 'New York'
         }
       }
-      """
+      ```
     Then validation should pass
 
   # @TestID: VAL-COMPLEX-001
-  # Test validation using path-based schema rules
+  @TON-2 @VAL-COMPLEX-001 @F-011-10
   Scenario: Validate path-based schemas
     Given a schema with path-based rules:
       | path               | rule                    |
@@ -131,7 +134,7 @@ Feature: TON Schema Validator
     Then validation should apply rules to correct paths
 
   # @TestID: VAL-FORMAT-001
-  # Test validation of email format constraint
+  @TON-2 @VAL-FORMAT-001 @F-011-11
   Scenario: Validate email format
     Given a schema defining "email" with format(email)
     When I validate "email" = "user@example.com"
@@ -140,7 +143,7 @@ Feature: TON Schema Validator
     Then validation should fail with error "Invalid email format"
 
   # @TestID: VAL-FORMAT-002
-  # Test validation of URL format constraint
+  @TON-2 @VAL-FORMAT-002 @F-011-12
   Scenario: Validate URL format
     Given a schema defining "website" with format(url)
     When I validate "website" = "https://example.com"
@@ -149,7 +152,7 @@ Feature: TON Schema Validator
     Then validation should fail with error "Invalid URL format"
 
   # @TestID: VAL-FORMAT-003
-  # Test validation of date format constraint
+  @TON-2 @VAL-FORMAT-003 @F-011-13
   Scenario: Validate date format
     Given a schema defining "created" as date
     When I validate "created" = "2024-01-15T10:30:00Z"
@@ -158,7 +161,7 @@ Feature: TON Schema Validator
     Then validation should fail with error "Invalid date format"
 
   # @TestID: VAL-FORMAT-004
-  # Test validation of GUID format constraint
+  @TON-2 @VAL-FORMAT-004 @F-011-14
   Scenario: Validate GUID format
     Given a schema defining "id" as guid
     When I validate "id" = "550e8400-e29b-41d4-a716-446655440000"
@@ -167,7 +170,7 @@ Feature: TON Schema Validator
     Then validation should fail with error "Invalid GUID format"
 
   # @TestID: VAL-FORMAT-005
-  # Test validation of regex pattern matching
+  @TON-2 @VAL-FORMAT-005 @F-011-15
   Scenario: Validate pattern matching
     Given a schema defining "code" with pattern "^[A-Z]{3}-\d{3}$"
     When I validate "code" = "ABC-123"
@@ -176,7 +179,7 @@ Feature: TON Schema Validator
     Then validation should fail with error "Value does not match required pattern"
 
   # @TestID: VAL-COMPLEX-002
-  # Test application of default values during validation
+  @TON-2 @VAL-COMPLEX-002 @F-011-16
   Scenario: Apply default values
     Given a schema with defaults:
       | property | default |
@@ -189,37 +192,37 @@ Feature: TON Schema Validator
     And the object should have "enabled" = true
 
   # @TestID: VAL-COMPLEX-003
-  # Test validation with class-specific schema rules
+  @TON-2 @VAL-COMPLEX-003 @F-011-17
   Scenario: Validate class-specific schemas
     Given schemas for different classes:
-      """
+      ```
       #! {(user)
         /name = string(required)
       }
       #! {(product)
         /price = float(required, min(0))
       }
-      """
+      ```
     When I validate a "user" object without "name"
     Then validation should fail
     When I validate a "product" object without "price"
     Then validation should fail
 
   # @TestID: VAL-COMPLEX-004
-  # Test validation with conditional requirement rules
+  @TON-2 @VAL-COMPLEX-004 @F-011-18
   Scenario: Validate conditional requirements
     Given a schema with conditional rule:
-      """
+      ```
       if property "type" = "email"
       then "emailAddress" is required
-      """
+      ```
     When I validate object with "type" = "email" and "emailAddress" = "test@example.com"
     Then validation should pass
     When I validate object with "type" = "email" without "emailAddress"
     Then validation should fail
 
   # @TestID: VAL-BASIC-009
-  # Test validation of unique value constraint in arrays
+  @TON-2 @VAL-BASIC-009 @F-011-19
   Scenario: Validate unique values in array
     Given a schema defining "tags" as array with unique constraint
     When I validate "tags" = ["a", "b", "c"]
@@ -228,7 +231,7 @@ Feature: TON Schema Validator
     Then validation should fail with error "Array must contain unique values"
 
   # @TestID: VAL-EDGE-001
-  # Test validation with numeric property names in schema
+  @TON-2 @VAL-EDGE-001 @F-011-20
   Scenario: Validate numeric property names
     Given a schema with numeric property paths:
       | path  | rule           |
@@ -238,22 +241,22 @@ Feature: TON Schema Validator
     Then validation should pass
 
   # @TestID: VAL-COMPLEX-005
-  # Test validation with wildcard path matching
+  @TON-2 @VAL-COMPLEX-005 @F-011-21
   Scenario: Validate wildcard paths
     Given a schema with wildcard path "/servers/*/port" as int(range(1, 65535))
     When I validate:
-      """
+      ```
       {
         servers = {
           primary = { port = 8080 },
           backup = { port = 8081 }
         }
       }
-      """
+      ```
     Then validation should pass for all matching paths
 
   # @TestID: VAL-ERROR-001
-  # Test collection of multiple validation errors
+  @TON-2 @VAL-ERROR-001 @F-011-22
   Scenario: Collect multiple validation errors
     Given a schema with multiple rules
     When I validate an object violating multiple rules
@@ -261,14 +264,14 @@ Feature: TON Schema Validator
     And error messages should include property paths
 
   # @TestID: VAL-COMPLEX-006
-  # Test validation using external schema files
+  @TON-2 @VAL-COMPLEX-006 @F-011-23
   Scenario: Validate with external schema file
     Given an external schema file "user.schema.ton"
     When I validate a document referencing this schema
     Then the external schema rules should be applied
 
   # @TestID: VAL-PERF-001
-  # Test validation performance with large schemas and documents
+  @TON-2 @VAL-PERF-001 @F-011-24
   Scenario: Performance validation
     Given a schema with 100 rules
     And a document with 1000 properties

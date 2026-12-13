@@ -279,3 +279,8 @@ DevPossible.Ton.Spec.Web/obj/
 
 # Test results
 TestResults/
+.dist/
+.venv/
+.coverage
+coverage/
+src/Rust/target/

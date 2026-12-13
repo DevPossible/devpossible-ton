@@ -1,3 +1,6 @@
+# Generated from the knowledge base page https://devpossible.atlassian.net/wiki/spaces/TF/pages/65568894 (version 1). Do not edit: change the page, then pull it.
+# Checksum: sha256:0d2c581c67e947aa5ba6538658bc80121030d0a1476a7035e528662d22c5bf11
+@F-009
 Feature: TON Performance Requirements
   As a TON library
   I need to handle large documents efficiently
@@ -7,7 +10,7 @@ Feature: TON Performance Requirements
     Given a TON parser with performance monitoring
 
   # @TestID: PRF-BASIC-001
-  # Test parsing performance for small documents
+  @TON-2 @PRF-BASIC-001 @F-009-01
   Scenario: Parse small document
     Given a TON document with 10 properties
     When I parse the document
@@ -15,7 +18,7 @@ Feature: TON Performance Requirements
     And memory usage should be under 1 MB
 
   # @TestID: PRF-BASIC-002
-  # Test parsing performance for medium-sized documents
+  @TON-2 @PRF-BASIC-002 @F-009-02
   Scenario: Parse medium document
     Given a TON document with 1000 properties
     When I parse the document
@@ -23,7 +26,7 @@ Feature: TON Performance Requirements
     And memory usage should be under 10 MB
 
   # @TestID: PRF-BASIC-003
-  # Test parsing performance for large documents
+  @TON-2 @PRF-BASIC-003 @F-009-03
   Scenario: Parse large document
     Given a TON document with 100000 properties
     When I parse the document
@@ -31,7 +34,7 @@ Feature: TON Performance Requirements
     And memory usage should be under 100 MB
 
   # @TestID: PRF-COMPLEX-001
-  # Test performance with deeply nested structures
+  @TON-2 @PRF-COMPLEX-001 @F-009-04
   Scenario: Deep nesting performance
     Given a document with 100 levels of nesting
     When I parse the document
@@ -39,7 +42,7 @@ Feature: TON Performance Requirements
     And stack should not overflow
 
   # @TestID: PRF-COMPLEX-002
-  # Test performance with large arrays
+  @TON-2 @PRF-COMPLEX-002 @F-009-05
   Scenario: Large array performance
     Given an array with 100000 elements
     When I parse the array
@@ -47,7 +50,7 @@ Feature: TON Performance Requirements
     And all elements should be accessible
 
   # @TestID: PRF-COMPLEX-003
-  # Test performance with very long string values
+  @TON-2 @PRF-COMPLEX-003 @F-009-06
   Scenario: Long string performance
     Given a string property with 10 MB of text
     When I parse the document
@@ -55,7 +58,7 @@ Feature: TON Performance Requirements
     And memory should not be duplicated unnecessarily
 
   # @TestID: PRF-COMPLEX-004
-  # Test performance with many child objects
+  @TON-2 @PRF-COMPLEX-004 @F-009-07
   Scenario: Many child objects
     Given a document with 10000 child objects
     When I parse the document
@@ -63,7 +66,7 @@ Feature: TON Performance Requirements
     And child access should be efficient
 
   # @TestID: PRF-PERF-001
-  # Test serialization performance for large documents
+  @TON-2 @PRF-PERF-001 @F-009-08
   Scenario: Serialization performance
     Given a large parsed document with 10000 properties
     When I serialize to string
@@ -71,7 +74,7 @@ Feature: TON Performance Requirements
     And output should be correct
 
   # @TestID: PRF-PERF-002
-  # Test validation performance with complex schemas
+  @TON-2 @PRF-PERF-002 @F-009-09
   Scenario: Validation performance
     Given a complex schema with 100 rules
     And a document with 1000 properties
@@ -80,7 +83,7 @@ Feature: TON Performance Requirements
     And all rules should be checked
 
   # @TestID: PRF-PERF-003
-  # Test round-trip parse-serialize cycle performance
+  @TON-2 @PRF-PERF-003 @F-009-10
   Scenario: Round-trip performance
     Given a complex document
     When I perform 1000 parse-serialize cycles
@@ -88,7 +91,7 @@ Feature: TON Performance Requirements
     And no memory leaks should occur
 
   # @TestID: PRF-PERF-004
-  # Test streaming performance for large files
+  @TON-2 @PRF-PERF-004 @F-009-11
   Scenario: Streaming large files
     Given a 100 MB TON file
     When I parse using streaming
@@ -96,7 +99,7 @@ Feature: TON Performance Requirements
     And first results should be available within 100ms
 
   # @TestID: PRF-PERF-005
-  # Test concurrent parsing performance and thread safety
+  @TON-2 @PRF-PERF-005 @F-009-12
   Scenario: Concurrent parsing
     Given 10 documents to parse
     When I parse them concurrently
@@ -104,7 +107,7 @@ Feature: TON Performance Requirements
     And results should be thread-safe
 
   # @TestID: PRF-PERF-006
-  # Test property access performance for large objects
+  @TON-2 @PRF-PERF-006 @F-009-13
   Scenario: Property access performance
     Given a document with 10000 properties
     When I access properties 100000 times
@@ -112,7 +115,7 @@ Feature: TON Performance Requirements
     And performance should not degrade
 
   # @TestID: PRF-PERF-007
-  # Test array iteration performance for large arrays
+  @TON-2 @PRF-PERF-007 @F-009-14
   Scenario: Array iteration performance
     Given an array with 100000 elements
     When I iterate through all elements
@@ -120,7 +123,7 @@ Feature: TON Performance Requirements
     And memory should remain stable
 
   # @TestID: PRF-PERF-008
-  # Test schema compilation performance
+  @TON-2 @PRF-PERF-008 @F-009-15
   Scenario: Schema compilation
     Given a complex schema with 1000 rules
     When I compile the schema
@@ -128,7 +131,7 @@ Feature: TON Performance Requirements
     And compiled schema should be reusable
 
   # @TestID: PRF-PERF-009
-  # Test performance impact of error recovery
+  @TON-2 @PRF-PERF-009 @F-009-16
   Scenario: Error recovery performance
     Given a document with 100 errors
     When I parse with error recovery
@@ -136,7 +139,7 @@ Feature: TON Performance Requirements
     And all errors should be collected
 
   # @TestID: PRF-PERF-010
-  # Test memory efficiency and scaling
+  @TON-2 @PRF-PERF-010 @F-009-17
   Scenario: Memory efficiency
     Given documents of increasing size
     When I measure memory usage
@@ -144,7 +147,7 @@ Feature: TON Performance Requirements
     And garbage collection should work properly
 
   # @TestID: PRF-PERF-011
-  # Test cache effectiveness for repeated operations
+  @TON-2 @PRF-PERF-011 @F-009-18
   Scenario: Cache effectiveness
     Given repeated parsing of same structures
     When I measure performance over time
@@ -152,14 +155,14 @@ Feature: TON Performance Requirements
     And cache size should be bounded
 
   # @TestID: PRF-BASIC-004
-  # Test library initialization performance
+  @TON-2 @PRF-BASIC-004 @F-009-19
   Scenario: Startup performance
     When I initialize the TON library
     Then initialization should complete within 10 milliseconds
     And lazy loading should defer unnecessary work
 
   # @TestID: PRF-FORMAT-001
-  # Test performance comparison between different formats
+  @TON-2 @PRF-FORMAT-001 @F-009-20
   Scenario Outline: Format comparison
     Given a document with <size> properties
     When I serialize with <format> format
@@ -175,7 +178,7 @@ Feature: TON Performance Requirements
       | 10000 | pretty  | 200   |
 
   # @TestID: PRF-EDGE-001
-  # Test performance with pathological input designed to be slow
+  @TON-2 @PRF-EDGE-001 @F-009-21
   Scenario: Worst case performance
     Given a pathological document designed to be slow
     When I parse the document
@@ -184,7 +187,7 @@ Feature: TON Performance Requirements
     And timeouts should be available
 
   # @TestID: PRF-BASIC-005
-  # Test benchmark comparison with other parsers
+  @TON-2 @PRF-BASIC-005 @F-009-22
   Scenario: Benchmark comparison
     Given standard benchmark documents
     When I compare with other parsers

@@ -10,6 +10,7 @@
   <PropertyGroup />
   <ItemGroup>
     <None Include="gherkin\arrays.feature" />
+    <None Include="gherkin\conformance.feature" />
     <None Include="gherkin\edge-cases.feature" />
     <None Include="gherkin\formatter.feature" />
     <None Include="gherkin\integration.feature" />

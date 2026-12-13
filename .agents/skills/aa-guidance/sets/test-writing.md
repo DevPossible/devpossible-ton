@@ -1,0 +1,10 @@
+# Guidance set `test-writing`
+
+What every step that writes or extends automated tests does: prove with the actual run, and keep every test deterministic and independent.
+
+Generated from `src/aa-sdlc/workflow/guidance-sets/test-writing.yaml` and `docs/guidance.md` by `scripts/Sync-SkillGuidance.ps1`; do not edit by hand.
+
+- **G-04** During development run focused checks; before review run the affected build, lint and relevant test tiers, retaining actual output and declaring the scope. At actual branch finish run full build, lint, provenance and every test tier; at release satisfy the release checks. Instruction-only changes use the framework's applicable structural validation rather than claiming product behavior.
+- **G-46** Make tests deterministic and independent: control time, randomness, owned state and external dependencies, and clean up. Retain intermittent failures with their affected claims and a distinguishing experiment; quarantine requires explicit authorization and a defect ticket, never makes affected acceptance green, and never silently skips or retries a failure into green.
+- **G-60** Establish meaningful failing behavior, then evolve tests and code together; after the first focused behavior exercise the brief's real collaborator before broad private/unit matrix expansion. Preserve independent public/persisted-contract evidence and applicable authority, money, malformed-data, clock, race, lifetime and cleanup checks; when a collaborator is unavailable, record the missing join and continue independent work without claiming integration.
+- **G-61** Name the actual constrained resource, its owner and release condition, checking observed capacity before extending waits to independent work. Preflight expensive runs against actual transition/accounting state, tested dependency identity and usable artifact paths; existing scoped ownership covers routine changed-cause setup repairs without another start approval, with handle, terminal-result and cleanup reporting, while ownership or material scope changes require coordination.

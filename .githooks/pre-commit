@@ -1,0 +1,4 @@
+#!/bin/sh
+# aa-sdlc: feature files in the index must match their approved snapshots.
+set -eu
+pwsh -NoProfile -NonInteractive -File scripts/Test-Requirements.ps1 -Staged
