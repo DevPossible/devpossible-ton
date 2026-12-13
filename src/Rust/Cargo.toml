@@ -1,0 +1,14 @@
+[package]
+name = "devpossible-ton"
+version = "0.1.8"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+description = "Native TON document parsing, formatting, serialization and schema validation"
+repository = "https://github.com/DevPossible/devpossible-ton"
+readme = "README.md"
+keywords = ["ton", "serialization", "configuration", "schema"]
+categories = ["parser-implementations", "encoding"]
+
+[dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
