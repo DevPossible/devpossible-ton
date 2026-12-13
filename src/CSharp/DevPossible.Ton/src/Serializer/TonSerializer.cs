@@ -102,6 +102,7 @@ namespace DevPossible.Ton
     {
         private readonly TonSerializeOptions _options;
         private readonly StringBuilder _sb;
+        private readonly HashSet<object> _ancestors = new HashSet<object>();
         private int _indentLevel;
 
         public TonWriter(TonSerializeOptions options)
@@ -113,6 +114,12 @@ namespace DevPossible.Ton
 
         public string WriteDocument(TonDocument document)
         {
+            if (_options.PreserveComments)
+            {
+                foreach (var comment in document.Comments)
+                    _sb.AppendLine(comment);
+            }
+
             // Write header if requested
             if (_options.IncludeHeader && (document.Header != null || _options.TonVersion != null))
             {
@@ -179,6 +186,8 @@ namespace DevPossible.Ton
 
         private void WriteObject(TonObject obj)
         {
+            if (!_ancestors.Add(obj))
+                throw new InvalidOperationException("Circular reference in TON object");
             WriteIndent();
             _sb.Append('{');
 
@@ -238,6 +247,7 @@ namespace DevPossible.Ton
             }
 
             _sb.Append('}');
+            _ancestors.Remove(obj);
         }
 
         private void WriteProperty(string name, TonValue value)
@@ -366,6 +376,8 @@ namespace DevPossible.Ton
 
         private void WriteArray(List<TonValue> array)
         {
+            if (!_ancestors.Add(array))
+                throw new InvalidOperationException("Circular reference in TON array");
             _sb.Append('[');
 
             for (int i = 0; i < array.Count; i++)
@@ -373,11 +385,11 @@ namespace DevPossible.Ton
                 if (i > 0)
                     _sb.Append(", ");
 
-                // Write array element value directly
-                WriteValue(array[i].Value, true);
+                WriteValueWithType(array[i]);
             }
 
             _sb.Append(']');
+            _ancestors.Remove(array);
         }
 
         private void WriteTypeHint(TonValue value)
@@ -407,6 +419,19 @@ namespace DevPossible.Ton
 
             // Check for @ prefix
             var checkName = name.StartsWith("@") ? name.Substring(1) : name;
+            if (checkName.Length == 0 || checkName[0] == '-')
+                return true;
+
+            switch (checkName.ToLowerInvariant())
+            {
+                case "null":
+                case "undefined":
+                case "true":
+                case "false":
+                case "enum":
+                case "enumset":
+                    return true;
+            }
 
             // Check if it starts with reserved characters
             if (checkName.Length > 0)
@@ -446,9 +471,14 @@ namespace DevPossible.Ton
 
         private bool ShouldUseMultiLineFormat(string text)
         {
-            // Count newlines in the text
-            var lineCount = text.Split('\n').Length;
-            return lineCount >= _options.MultiLineStringThreshold;
+            // Triple-quoted input is dedented and stripped of blank edge lines
+            // by the lexer. Use escapes when that would change the value.
+            var lines = text.Split('\n');
+            return lines.Length >= _options.MultiLineStringThreshold
+                && !string.IsNullOrWhiteSpace(lines[0])
+                && !string.IsNullOrWhiteSpace(lines[lines.Length - 1])
+                && !lines.Any(line => line.Length != 0 && string.IsNullOrWhiteSpace(line))
+                && lines.Any(line => line.Length != 0 && !char.IsWhiteSpace(line[0]));
         }
 
         private void WriteMultiLineString(string text)

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using DevPossible.Ton;
 
@@ -10,38 +9,39 @@ namespace DevPossible.Ton.Samples.Examples
         public static async Task RunAsync()
         {
             Console.WriteLine("=== Schema Validation Example ===\n");
-            Console.WriteLine("Note: Schema validation is not yet implemented in the DevPossible.Ton library.");
-            Console.WriteLine("This example demonstrates the intended API design for future implementation.\n");
-
-            // Example 1: Basic schema validation (simulated)
-            Console.WriteLine("1. Basic schema validation (simulated):");
+            Console.WriteLine("1. Embedded schema validation");
+            const string schema = @"
+                #! {(User)
+                    /username = string(required, minLength(3), maxLength(20)),
+                    /age = int(required, range(0, 150)),
+                    /email = string(required, format(email))
+                }";
 
             var parser = new TonParser();
 
             // Valid document
-            var validTon = @"{
+            var validTon = @"{(User)
                 username = 'john_doe',
                 age = 30,
                 email = 'john@example.com',
                 premium = true
             }";
 
-            var validDoc = parser.Parse(validTon);
-            Console.WriteLine("   Valid document parsed successfully");
+            var validDoc = parser.Parse(validTon + schema);
+            Console.WriteLine($"   First document valid = {validDoc.Validate().IsValid}");
 
             // Invalid document
-            var invalidTon = @"{
+            var invalidTon = @"{(User)
                 username = 'jo',  // Too short
                 age = 200,        // Too old
                 email = 'invalid-email'  // Invalid format
             }";
 
-            var invalidDoc = parser.Parse(invalidTon);
-            Console.WriteLine("   Invalid document parsed (would fail validation if implemented)");
-            Console.WriteLine("   Expected errors:");
-            Console.WriteLine("     - username: Too short (min 3 characters)");
-            Console.WriteLine("     - age: Too old (max 150)");
-            Console.WriteLine("     - email: Invalid format");
+            var invalidDoc = parser.Parse(invalidTon + schema);
+            var result = invalidDoc.Validate();
+            Console.WriteLine($"   Second document valid = {result.IsValid}");
+            foreach (var error in result.Errors)
+                Console.WriteLine($"   {error}");
 
             // Example 2: Demonstrate parsing with type annotations
             Console.WriteLine("\n2. Parsing with type annotations:");
@@ -64,13 +64,10 @@ namespace DevPossible.Ton.Samples.Examples
             }";
 
             var arrayDoc = parser.Parse(arrayTon);
-            var tags = arrayDoc.RootObject.GetProperty("tags")?.Value as List<TonValue>;
-            var scores = arrayDoc.RootObject.GetProperty("scores")?.Value as List<TonValue>;
-
-            var tagsValue = arrayDoc.RootObject.GetProperty("tags");
-            var scoresValue = arrayDoc.RootObject.GetProperty("scores");
-            Console.WriteLine($"   Tags array type hint: {tagsValue?.TypeHint ?? ' '}");
-            Console.WriteLine($"   Scores array type hint: {scoresValue?.TypeHint ?? ' '}");
+            var tag = arrayDoc.RootObject.GetProperty("tags")?.GetArrayElement(0);
+            var score = arrayDoc.RootObject.GetProperty("scores")?.GetArrayElement(0);
+            Console.WriteLine($"   First tag type hint = {tag?.TypeHint}");
+            Console.WriteLine($"   First score type hint = {score?.TypeHint}");
 
             // Example 4: Business logic validation (manual)
             Console.WriteLine("\n4. Manual business logic validation:");
@@ -96,49 +93,8 @@ namespace DevPossible.Ton.Samples.Examples
                 }
             }
 
-            // Example 5: Demonstrate schema structure in TON format
-            Console.WriteLine("\n5. Schema structure (as TON):");
-            var schemaTon = @"{(Schema)
-                properties = {
-                    username = {
-                        type = 'string',
-                        required = true,
-                        minLength = 3,
-                        maxLength = 20,
-                        pattern = '^[a-zA-Z0-9_]+$'
-                    },
-                    age = {
-                        type = 'integer',
-                        required = true,
-                        minValue = 0,
-                        maxValue = 150
-                    },
-                    email = {
-                        type = 'string',
-                        required = true,
-                        pattern = '^[^@\s]+@[^@\s]+\.[^@\s]+$'
-                    }
-                }
-            }";
-
-            var schemaDoc = parser.Parse(schemaTon);
-            var properties = schemaDoc.RootObject.GetProperty("properties")?.Value as TonObject;
-
-            Console.WriteLine("   Schema properties:");
-            foreach (var prop in properties?.Properties ?? new Dictionary<string, TonValue>())
-            {
-                var propSchema = prop.Value.Value as TonObject;
-                var type = propSchema?.GetProperty("type");
-                var required = propSchema?.GetProperty("required");
-                Console.WriteLine($"     - {prop.Key}: type={type}, required={required}");
-            }
-
-            // Example 6: Demonstrate validation results structure
-            Console.WriteLine("\n6. Validation results structure:");
-            Console.WriteLine("   When schema validation is implemented, results would include:");
-            Console.WriteLine("     - IsValid: boolean indicating overall validation status");
-            Console.WriteLine("     - Errors: array of error messages with property paths");
-            Console.WriteLine("     - Warnings: optional array of non-critical issues");
+            Console.WriteLine("\n5. Schema structure");
+            Console.WriteLine(schema);
 
             await Task.CompletedTask;
         }

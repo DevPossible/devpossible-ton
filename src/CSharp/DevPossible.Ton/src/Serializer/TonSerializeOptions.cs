@@ -6,6 +6,11 @@ namespace DevPossible.Ton
     public class TonSerializeOptions
     {
         /// <summary>
+        /// Emit comments retained by the parser before the document.
+        /// </summary>
+        public bool PreserveComments { get; set; } = true;
+
+        /// <summary>
         /// Whether to include the document header
         /// </summary>
         public bool IncludeHeader { get; set; } = false;
@@ -18,7 +23,7 @@ namespace DevPossible.Ton
         /// <summary>
         /// Whether to include embedded schema definitions
         /// </summary>
-        public bool IncludeSchema { get; set; } = false;
+        public bool IncludeSchema { get; set; } = true;
 
         /// <summary>
         /// External schema file path to reference in the header
@@ -122,6 +127,7 @@ namespace DevPossible.Ton
             Indentation = "    ",
             SortProperties = true,
             IncludeHeader = true,
+            OmitUndefinedValues = false,
             PreferEnumNames = true,
             IncludeTypeHints = true
         };

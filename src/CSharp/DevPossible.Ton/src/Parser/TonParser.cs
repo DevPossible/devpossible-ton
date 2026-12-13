@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -22,10 +23,14 @@ namespace DevPossible.Ton
                 throw new ArgumentException("Content cannot be empty", nameof(content));
 
             options ??= TonParseOptions.Default;
-            var lexer = new TonLexer(content);
+            var comments = options.PreserveComments ? new List<string>() : null;
+            var lexer = new TonLexer(content, comments);
             var tokens = lexer.GetAllTokens();
             var parser = new TonDocumentParser(tokens, options);
-            return parser.ParseDocument();
+            var document = parser.ParseDocument();
+            if (comments != null)
+                document.Comments = comments;
+            return document;
         }
 
         /// <summary>
@@ -97,7 +102,7 @@ namespace DevPossible.Ton
 
         public TonDocument ParseDocument()
         {
-            var document = new TonDocument();
+            var document = new TonDocument { ApplyDefaults = _options.ApplyDefaults };
 
             // Parse header if present
             if (CurrentToken?.Type == TonTokenType.HeaderPrefix)
@@ -118,6 +123,9 @@ namespace DevPossible.Ton
             {
                 document.Schemas = ParseSchemas();
             }
+
+            if (CurrentToken != null)
+                throw new TonParseException("Unexpected content after document", CurrentToken);
 
             return document;
         }
@@ -179,12 +187,16 @@ namespace DevPossible.Ton
             return header;
         }
 
-        private TonObject ParseObject()
+        private void EnterContainer()
         {
             _depth++;
             if (_depth > _options.MaxNestingDepth)
                 throw new TonParseException($"Maximum nesting depth ({_options.MaxNestingDepth}) exceeded", CurrentToken);
+        }
 
+        private TonObject ParseObject()
+        {
+            EnterContainer();
             var obj = new TonObject();
             Consume(TonTokenType.LeftBrace);
 
@@ -237,52 +249,31 @@ namespace DevPossible.Ton
 
         private void ParseProperty(TonObject obj)
         {
-            string propertyName;
-
-            // Handle @ prefix
-            bool hasAtPrefix = false;
-            if (CurrentToken?.Type == TonTokenType.AtSign)
-            {
-                hasAtPrefix = true;
-                Advance();
-            }
-
-            // Get property name
-            if (CurrentToken?.Type == TonTokenType.String || CurrentToken?.Type == TonTokenType.QuotedIdentifier)
-            {
-                propertyName = CurrentToken.Value;
-                Advance();
-            }
-            else if (CurrentToken?.Type == TonTokenType.Identifier)
-            {
-                propertyName = CurrentToken.Value;
-                Advance();
-            }
-            else if (CurrentToken?.Type == TonTokenType.Number)
-            {
-                // Allow numbers as property names
-                propertyName = CurrentToken.Value;
-                Advance();
-            }
-            else
-            {
-                throw new TonParseException("Expected property name", CurrentToken);
-            }
-
+            var hasAtPrefix = CurrentToken?.Type == TonTokenType.AtSign;
             if (hasAtPrefix)
-                propertyName = "@" + propertyName;
+                Advance();
 
-            // Expect equals
-            Consume(TonTokenType.Equals);
+            var key = CurrentToken;
+            if (key == null || key.Type is not (TonTokenType.String or TonTokenType.QuotedIdentifier or
+                TonTokenType.Identifier or TonTokenType.Number))
+                throw new TonParseException("Expected property name", key);
 
-            // Parse value
-            var value = ParseValue();
-            var tonValue = TonValue.From(value);
+            var propertyName = hasAtPrefix ? "@" + key.Value : key.Value;
+            Advance();
 
-            obj.SetProperty(propertyName, tonValue);
+            if (_options.StrictMode && obj.Properties.ContainsKey(propertyName))
+                throw new TonParseException($"Duplicate property '{propertyName}'", key);
+
+            // JSON compatibility is limited to quoted keys. TON always emits '='.
+            if (key.Type == TonTokenType.String && CurrentToken?.Type == TonTokenType.Unknown && CurrentToken.Value == ":")
+                Advance();
+            else
+                Consume(TonTokenType.Equals);
+
+            obj.SetProperty(propertyName, ParseTypedValue());
         }
 
-        private object? ParseValue()
+        private TonValue ParseTypedValue()
         {
             char? typeHint = null;
 
@@ -296,6 +287,13 @@ namespace DevPossible.Ton
                 Advance();
             }
 
+            var value = TonValue.From(ParseValue());
+            value.TypeHint = typeHint;
+            return value;
+        }
+
+        private object? ParseValue()
+        {
             if (CurrentToken == null)
                 throw new TonParseException("Expected value", null);
 
@@ -309,33 +307,7 @@ namespace DevPossible.Ton
                     break;
 
                 case TonTokenType.Number:
-                    var numStr = CurrentToken.Value;
-                    if (numStr.Contains('.') || numStr.Contains('e') || numStr.Contains('E'))
-                    {
-                        if (double.TryParse(numStr, out var doubleVal))
-                            value = doubleVal;
-                    }
-                    else if (numStr.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
-                    {
-                        if (long.TryParse(numStr.Substring(2), System.Globalization.NumberStyles.HexNumber, null, out var hexVal))
-                            value = hexVal;
-                    }
-                    else if (numStr.StartsWith("0b", StringComparison.OrdinalIgnoreCase))
-                    {
-                        try
-                        {
-                            value = Convert.ToInt64(numStr.Substring(2), 2);
-                        }
-                        catch
-                        {
-                            value = 0;
-                        }
-                    }
-                    else
-                    {
-                        if (long.TryParse(numStr, out var intVal))
-                            value = intVal;
-                    }
+                    value = ParseNumber(CurrentToken);
                     Advance();
                     break;
 
@@ -388,7 +360,8 @@ namespace DevPossible.Ton
                     break;
 
                 case TonTokenType.Identifier:
-                    // Could be a keyword or unquoted value
+                    if (char.IsDigit(CurrentToken.Value[0]))
+                        throw new TonParseException("Invalid number", CurrentToken);
                     value = CurrentToken.Value;
                     Advance();
                     break;
@@ -400,22 +373,54 @@ namespace DevPossible.Ton
             return value;
         }
 
+        private static object ParseNumber(TonToken token)
+        {
+            var text = token.Value;
+            var negative = text.StartsWith("-", StringComparison.Ordinal);
+            var magnitude = negative ? text.Substring(1) : text;
+            var hex = magnitude.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
+            if (hex || magnitude.StartsWith("0b", StringComparison.OrdinalIgnoreCase))
+            {
+                if (magnitude.Length == 2)
+                    throw new TonParseException(hex ? "Invalid hex number" : "Invalid binary number", token);
+                try
+                {
+                    var integer = Convert.ToUInt64(magnitude.Substring(2), hex ? 16 : 2);
+                    if (negative && integer == 1UL << 63)
+                        return long.MinValue;
+                    return negative ? -checked((long)integer) : checked((long)integer);
+                }
+                catch (OverflowException)
+                {
+                    throw new TonParseException("Integer overflow", token);
+                }
+                catch (FormatException)
+                {
+                    throw new TonParseException(hex ? "Invalid hex number" : "Invalid binary number", token);
+                }
+            }
+            if (text.Contains('.') || text.Contains('e') || text.Contains('E'))
+            {
+                if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
+                    throw new TonParseException("Invalid number", token);
+                if (double.IsInfinity(number))
+                    throw new TonParseException("Floating-point overflow", token);
+                return number;
+            }
+            if (!long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+                throw new TonParseException("Integer overflow", token);
+            return value;
+        }
+
         private List<TonValue> ParseArray()
         {
+            EnterContainer();
             var array = new List<TonValue>();
             Consume(TonTokenType.LeftBracket);
 
-            // Handle empty array
-            if (CurrentToken?.Type == TonTokenType.RightBracket)
-            {
-                Advance();
-                return array;
-            }
-
             while (CurrentToken != null && CurrentToken.Type != TonTokenType.RightBracket)
             {
-                var element = ParseValue();
-                array.Add(TonValue.From(element));
+                array.Add(ParseTypedValue());
 
                 if (CurrentToken?.Type == TonTokenType.Comma)
                 {
@@ -434,6 +439,7 @@ namespace DevPossible.Ton
             }
 
             Consume(TonTokenType.RightBracket);
+            _depth--;
             return array;
         }
 
@@ -464,11 +470,10 @@ namespace DevPossible.Ton
                     Consume(TonTokenType.LeftBracket);
                     while (CurrentToken != null && CurrentToken.Type != TonTokenType.RightBracket)
                     {
-                        if (CurrentToken.Type == TonTokenType.Identifier)
-                        {
-                            enumDef.Values.Add(CurrentToken.Value);
-                            Advance();
-                        }
+                        if (CurrentToken.Type != TonTokenType.Identifier)
+                            throw new TonParseException("Expected enum member name", CurrentToken);
+                        enumDef.Values.Add(CurrentToken.Value);
+                        Advance();
 
                         if (CurrentToken?.Type == TonTokenType.Comma)
                             Advance();
@@ -482,6 +487,10 @@ namespace DevPossible.Ton
                 {
                     var schema = ParseSchemaDefinition();
                     schemas.AddSchema(schema);
+                }
+                else
+                {
+                    throw new TonParseException("Expected schema or enum definition after #!", CurrentToken);
                 }
             }
 
@@ -509,10 +518,9 @@ namespace DevPossible.Ton
                     var propSchema = ParsePropertySchema();
                     schema.AddProperty(propSchema.Path, propSchema);
                 }
-                else if (CurrentToken?.Type != TonTokenType.Comma)
+                else
                 {
-                    // Skip unexpected tokens
-                    Advance();
+                    throw new TonParseException("Expected schema path starting with '/'", CurrentToken);
                 }
 
                 if (CurrentToken?.Type == TonTokenType.Comma)
@@ -564,24 +572,14 @@ namespace DevPossible.Ton
                 type = CurrentToken.Value;
                 Advance();
 
-                // Check for array:baseType or enum:name syntax
-                // The identifier might already contain the colon (e.g., "enum:userStatus")
-                // or it might be tokenized separately
-                if (!type.Contains(":") && (type == "array" || type == "enum" || type == "enumSet"))
+                while (CurrentToken?.Type == TonTokenType.Unknown && CurrentToken.Value == ":")
                 {
-                    // Look for a colon followed by another identifier
-                    // The colon is tokenized as Unknown token with value ":"
-                    if (CurrentToken?.Type == TonTokenType.Unknown && CurrentToken?.Value == ":")
-                    {
-                        Advance(); // Skip the colon
-
-                        // Now expect an identifier for the subtype
-                        if (CurrentToken?.Type == TonTokenType.Identifier)
-                        {
-                            type = type + ":" + CurrentToken.Value;
-                            Advance();
-                        }
-                    }
+                    Advance();
+                    if (CurrentToken?.Type != TonTokenType.Identifier &&
+                        CurrentToken?.Type != TonTokenType.EnumKeyword && CurrentToken?.Type != TonTokenType.EnumSetKeyword)
+                        throw new TonParseException("Expected schema subtype", CurrentToken);
+                    type += ":" + CurrentToken.Value;
+                    Advance();
                 }
             }
             else
@@ -617,6 +615,10 @@ namespace DevPossible.Ton
                         propSchema.AddValidation(rule);
                     }
                 }
+                else
+                {
+                    throw new TonParseException("Expected validation rule name", CurrentToken);
+                }
 
                 if (CurrentToken?.Type == TonTokenType.Comma)
                     Advance();
@@ -633,53 +635,7 @@ namespace DevPossible.Ton
                 Advance();
                 while (CurrentToken != null && CurrentToken.Type != TonTokenType.RightParen)
                 {
-                    if (CurrentToken.Type == TonTokenType.String)
-                    {
-                        parameters.Add(CurrentToken.Value);
-                        Advance();
-                    }
-                    else if (CurrentToken.Type == TonTokenType.Number)
-                    {
-                        // Try to parse as integer first, then float
-                        if (long.TryParse(CurrentToken.Value, out var intVal))
-                        {
-                            parameters.Add(intVal);
-                        }
-                        else if (double.TryParse(CurrentToken.Value, out var floatVal))
-                        {
-                            parameters.Add(floatVal);
-                        }
-                        else
-                        {
-                            parameters.Add(CurrentToken.Value);
-                        }
-                        Advance();
-                    }
-                    else if (CurrentToken.Type == TonTokenType.Boolean)
-                    {
-                        parameters.Add(bool.Parse(CurrentToken.Value));
-                        Advance();
-                    }
-                    else if (CurrentToken.Type == TonTokenType.LeftBracket)
-                    {
-                        // Array parameter for default values
-                        // For now, skip array literals in schema validation rules
-                        var depth = 1;
-                        Advance();
-                        while (CurrentToken != null && depth > 0)
-                        {
-                            if (CurrentToken.Type == TonTokenType.LeftBracket)
-                                depth++;
-                            else if (CurrentToken.Type == TonTokenType.RightBracket)
-                                depth--;
-                            Advance();
-                        }
-                        parameters.Add(new List<object>());
-                    }
-                    else
-                    {
-                        Advance();
-                    }
+                    parameters.Add(ParseValue());
 
                     if (CurrentToken?.Type == TonTokenType.Comma)
                         Advance();

@@ -56,10 +56,10 @@ await serializer.SerializeToFileAsync(newDoc, "config.ton", TonSerializeOptions.
 
 ## Features
 
-- ✅ Full TON specification parser with async support
-- ✅ Comprehensive schema validation with 30+ validation rule types
+- ✅ TON object parser with async file and stream support
+- ✅ Embedded class schemas with required fields, type checks, ranges, string constraints and array validation
 - ✅ Code formatter with compact and pretty styles
-- ✅ Type annotations and hints
+- ✅ Type hints
 - ✅ Enum and EnumSet support
 - ✅ Array support with mixed types
 - ✅ Pretty and compact serialization
@@ -69,6 +69,23 @@ await serializer.SerializeToFileAsync(newDoc, "config.ton", TonSerializeOptions.
 - ✅ Object conversion (C# ↔ TON)
 
 ## Advanced Usage
+
+### Editing documents
+
+The parser accepts TON assignments such as `{ id = "tie" }` and quoted JSON properties such as `{ "id": "tie" }`. Serialization uses `=`. Normal mode retains the last value of a repeated key. Use `TonParseOptions.Strict` to reject duplicate keys within each object, including case variants.
+
+```csharp
+var parser = new TonParser();
+var doc = parser.Parse("// rationale\n{(ldl) id = 'tie'}\n#! {(ldl) /id = string(required)}", TonParseOptions.Strict);
+doc.SetValue("/id", "updated");
+var validation = doc.Validate();
+if (validation.IsValid)
+    Console.WriteLine(new TonSerializer().Serialize(doc));
+```
+
+Default document serialization retains embedded schemas and writes comments in source order before the document. Comment positions and whitespace can change. Set `PreserveComments = false` when parsing or serializing to omit comments, or `IncludeSchema = false` to omit schema definitions. Use `TonFormatter.FormatString` for edits that need to retain the header and undefined properties as well. Compact serialization intentionally omits some values.
+
+Call `Validate()` after parsing. Validation can apply schema defaults to missing fields. Set `ApplyDefaults = false` on the parse options to prevent this. External schema paths are metadata only. Supply a trusted `TonSchemaCollection` explicitly for external rules. The alpha validator supports a subset of schema rules.
 
 ### Schema Validation
 
@@ -93,6 +110,7 @@ schemas.AddSchema(userSchema);
 
 // Validate document
 var validator = new TonValidator();
+var parser = new TonParser();
 var document = parser.Parse("{ (user) name = 'John', email = 'john@example.com' }");
 document.Schemas = schemas;
 
@@ -137,7 +155,6 @@ var custom = new TonSerializeOptions
 {
     // Formatting
     Indentation = "  ",           // Two spaces
-    Pretty = true,                // Enable formatting
     SortProperties = true,        // Alphabetical property order
 
     // Content control
@@ -205,14 +222,14 @@ var parsedConfig = document.RootObject.ToObject<Configuration>();
 
 ### Key Interfaces
 
-- **`ITonValue`** - Interface for TON values
-- **`ITonSerializable`** - Interface for serializable TON elements
+- **`ITonParser`** - Parsing from text, files and streams
+- **`ITonSerializer`** - Serialization to text, files and streams
 
 ### Enumerations
 
 - **`TonValueType`** - Types of TON values (String, Integer, Float, Boolean, etc.)
 - **`TonTokenType`** - Token types used by the lexer
-- **`TonValidationRuleType`** - Types of validation rules
+- **`ValidationRuleType`** - Types of validation rules
 - **`TonFormatStyle`** - Formatting styles (Compact, Pretty)
 
 ## Requirements

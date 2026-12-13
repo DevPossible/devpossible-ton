@@ -16,18 +16,21 @@ namespace DevPossible.Ton.Lexer
         private int _column;
 
         private static readonly Regex GuidPattern = new Regex(
-            @"^(\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?![0-9a-fA-F-])",
+            @"\G(\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?![0-9a-fA-F-])",
             RegexOptions.Compiled);
 
-        private static readonly Regex IdentifierPattern = new Regex(
-            @"^[a-zA-Z_][a-zA-Z0-9_]*",
-            RegexOptions.Compiled);
+        private readonly List<string>? _comments;
 
         /// <summary>
         /// Creates a new lexer for the given input
         /// </summary>
-        public TonLexer(string input)
+        public TonLexer(string input) : this(input, null)
         {
+        }
+
+        internal TonLexer(string input, List<string>? comments)
+        {
+            _comments = comments;
             _input = input ?? throw new ArgumentNullException(nameof(input));
             _position = 0;
             _line = 1;
@@ -86,7 +89,7 @@ namespace DevPossible.Ton.Lexer
             // Check for GUID with braces before single character tokens
             if (ch == '{' && _position < _input.Length)
             {
-                var guidMatch = GuidPattern.Match(_input.Substring(_position));
+                var guidMatch = GuidPattern.Match(_input, _position);
                 if (guidMatch.Success && guidMatch.Value.StartsWith('{'))
                 {
                     var guidValue = guidMatch.Value;
@@ -188,7 +191,7 @@ namespace DevPossible.Ton.Lexer
             // But skip if we're at a left brace (handled separately for braced GUIDs)
             if (_position < _input.Length && ch != '{')
             {
-                var guidMatch = GuidPattern.Match(_input.Substring(_position));
+                var guidMatch = GuidPattern.Match(_input, _position);
                 if (guidMatch.Success)
                 {
                     var guidValue = guidMatch.Value;
@@ -285,36 +288,39 @@ namespace DevPossible.Ton.Lexer
                 // Skip single-line comments
                 if (_position + 1 < _input.Length && _input[_position] == '/' && _input[_position + 1] == '/')
                 {
+                    var start = _position;
                     _position += 2;
                     _column += 2;
 
-                    while (_position < _input.Length && _input[_position] != '\n')
+                    while (_position < _input.Length && _input[_position] != '\n' && _input[_position] != '\r')
                     {
                         _position++;
                         _column++;
                     }
 
-                    if (_position < _input.Length && _input[_position] == '\n')
-                    {
-                        _position++;
-                        _line++;
-                        _column = 1;
-                    }
+                    _comments?.Add(_input.Substring(start, _position - start));
                     continue;
                 }
 
                 // Skip multi-line comments
                 if (_position + 1 < _input.Length && _input[_position] == '/' && _input[_position + 1] == '*')
                 {
+                    var start = _position;
+                    var startLine = _line;
+                    var startColumn = _column;
                     _position += 2;
                     _column += 2;
 
-                    while (_position + 1 < _input.Length)
+                    while (true)
                     {
+                        if (_position + 1 >= _input.Length)
+                            throw new TonParseException("Unterminated block comment",
+                                new TonToken(TonTokenType.MultiLineComment, "/*", startLine, startColumn));
                         if (_input[_position] == '*' && _input[_position + 1] == '/')
                         {
                             _position += 2;
                             _column += 2;
+                            _comments?.Add(_input.Substring(start, _position - start));
                             break;
                         }
 
@@ -334,6 +340,16 @@ namespace DevPossible.Ton.Lexer
 
                 break;
             }
+        }
+
+        private char ParseUnicodeEscape()
+        {
+            if (_position + 4 >= _input.Length || !int.TryParse(_input.Substring(_position + 1, 4),
+                System.Globalization.NumberStyles.AllowHexSpecifier, null, out var code))
+                throw new TonParseException("Invalid Unicode escape", new TonToken(TonTokenType.String, "\\u", _line, _column));
+            _position += 4;
+            _column += 4;
+            return (char)code;
         }
 
         private TonToken ParseString(char quoteChar, int startLine, int startColumn)
@@ -365,17 +381,7 @@ namespace DevPossible.Ton.Lexer
                             case 'b': sb.Append('\b'); break;
                             case 'f': sb.Append('\f'); break;
                             case 'u':
-                                // Unicode escape sequence
-                                if (_position + 4 < _input.Length)
-                                {
-                                    var hex = _input.Substring(_position + 1, 4);
-                                    if (int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out var code))
-                                    {
-                                        sb.Append((char)code);
-                                        _position += 4;
-                                        _column += 4;
-                                    }
-                                }
+                                sb.Append(ParseUnicodeEscape());
                                 break;
                             default:
                                 sb.Append(escapeChar);
@@ -404,6 +410,10 @@ namespace DevPossible.Ton.Lexer
                 _position++; // Skip closing quote
                 _column++;
             }
+            else
+            {
+                throw new TonParseException("Unterminated string", new TonToken(TonTokenType.String, "", startLine, startColumn));
+            }
 
             return new TonToken(TonTokenType.String, sb.ToString(), startLine, startColumn);
         }
@@ -422,7 +432,6 @@ namespace DevPossible.Ton.Lexer
             _position += 3;
             _column += 3;
 
-            var content = new StringBuilder();
             var lines = new List<string>();
             var currentLine = new StringBuilder();
 
@@ -444,7 +453,7 @@ namespace DevPossible.Ton.Lexer
                     // Skip closing quotes
                     _position += 3;
                     _column += 3;
-                    break;
+                    return new TonToken(TonTokenType.String, ProcessMultiLineIndentation(lines), startLine, startColumn);
                 }
 
                 if (_input[_position] == '\\' && _position + 1 < _input.Length)
@@ -468,17 +477,7 @@ namespace DevPossible.Ton.Lexer
                             case 'b': currentLine.Append('\b'); break;
                             case 'f': currentLine.Append('\f'); break;
                             case 'u':
-                                // Unicode escape sequence
-                                if (_position + 4 < _input.Length)
-                                {
-                                    var hex = _input.Substring(_position + 1, 4);
-                                    if (int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out var code))
-                                    {
-                                        currentLine.Append((char)code);
-                                        _position += 4;
-                                        _column += 4;
-                                    }
-                                }
+                                currentLine.Append(ParseUnicodeEscape());
                                 break;
                             default:
                                 currentLine.Append(escapeChar);
@@ -508,10 +507,7 @@ namespace DevPossible.Ton.Lexer
                 _position++;
             }
 
-            // Process indentation according to TON specification
-            var processedContent = ProcessMultiLineIndentation(lines);
-
-            return new TonToken(TonTokenType.String, processedContent, startLine, startColumn);
+            throw new TonParseException("Unterminated multi-line string", new TonToken(TonTokenType.String, "", startLine, startColumn));
         }
 
         private string ProcessMultiLineIndentation(List<string> lines)
@@ -636,6 +632,8 @@ namespace DevPossible.Ton.Lexer
                     _position++;
                     _column++;
                 }
+                if (_position < _input.Length && char.IsDigit(_input[_position]))
+                    throw new TonParseException("Invalid binary number", new TonToken(TonTokenType.Number, sb.ToString(), startLine, startColumn));
             }
             // Decimal number
             else

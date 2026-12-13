@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 
@@ -34,7 +35,7 @@ namespace DevPossible.Ton
             }
 
             var schemas = _schemas ?? document.Schemas;
-            ValidateObject(document.RootObject, schemas!, result, "/");
+            ValidateObject(document.RootObject, schemas!, result, "/", document.ApplyDefaults);
 
             return result;
         }
@@ -49,14 +50,15 @@ namespace DevPossible.Ton
             return result;
         }
 
-        private void ValidateObject(TonObject obj, TonSchemaCollection schemas, TonValidationResult result, string path)
+        private void ValidateObject(TonObject obj, TonSchemaCollection schemas, TonValidationResult result, string path,
+            bool applyDefaults = true)
         {
             if (obj.ClassName != null)
             {
                 var schema = schemas.GetSchema(obj.ClassName);
                 if (schema != null)
                 {
-                    ValidateAgainstSchema(obj, schema, schemas, result, path);
+                    ValidateAgainstSchema(obj, schema, schemas, result, path, applyDefaults);
                 }
             }
 
@@ -64,12 +66,27 @@ namespace DevPossible.Ton
             foreach (var child in obj.Children)
             {
                 var childPath = path + (child.ClassName ?? "object") + "/";
-                ValidateObject(child, schemas, result, childPath);
+                ValidateObject(child, schemas, result, childPath, applyDefaults);
+            }
+
+            foreach (var property in obj.Properties)
+                ValidateNested(property.Value, schemas, result, path + property.Key + "/", applyDefaults);
+        }
+
+        private void ValidateNested(TonValue value, TonSchemaCollection schemas, TonValidationResult result, string path,
+            bool applyDefaults)
+        {
+            if (value.Value is TonObject nested)
+                ValidateObject(nested, schemas, result, path, applyDefaults);
+            else if (value.Value is List<TonValue> items)
+            {
+                for (var i = 0; i < items.Count; i++)
+                    ValidateNested(items[i], schemas, result, path + i + "/", applyDefaults);
             }
         }
 
         private void ValidateAgainstSchema(TonObject obj, TonSchemaDefinition schema, TonSchemaCollection schemas,
-            TonValidationResult result, string path)
+            TonValidationResult result, string path, bool applyDefaults)
         {
             // Validate all properties defined in the schema
             foreach (var propSchema in schema.Properties.Values)
@@ -77,6 +94,19 @@ namespace DevPossible.Ton
                 var schemaPath = propSchema.Path;
                 var value = GetValueAtPath(obj, schemaPath);
                 var fullPath = path + schemaPath.TrimStart('/');
+
+                if (applyDefaults && value == null && propSchema.GetDefaultValue() is object defaultValue)
+                {
+                    var segments = schemaPath.Trim('/').Split('/');
+                    var parent = obj;
+                    for (var i = 0; i < segments.Length - 1; i++)
+                        parent = parent?.GetProperty(segments[i])?.Value as TonObject;
+                    if (parent != null)
+                    {
+                        value = TonValue.From(defaultValue);
+                        parent.SetProperty(segments.Last(), value);
+                    }
+                }
 
                 // Check if required property is missing
                 if (propSchema.IsRequired && (value == null || value.IsUndefined))
@@ -146,7 +176,13 @@ namespace DevPossible.Ton
                 // Only report type mismatch if it's not a null issue that NotNull will handle
                 if (!(value.Type == TonValueType.Null && hasNotNullRule))
                 {
-                    result.AddError($"Type mismatch: expected {schema.Type}, got {value.Type}", path);
+                    var reason = schema.Type.ToLowerInvariant() switch
+                    {
+                        "date" or "datetime" => "Invalid date format",
+                        "guid" or "uuid" => "Invalid GUID format",
+                        _ => $"Type mismatch: expected {schema.Type}, got {value.Type}"
+                    };
+                    result.AddError(reason, path);
                     return;
                 }
             }
@@ -154,7 +190,17 @@ namespace DevPossible.Ton
             // Apply validation rules
             foreach (var rule in schema.Validations)
             {
-                ValidateRule(value, rule, result, path);
+                if (value.Value is List<TonValue> items && rule.Type is ValidationRuleType.MinLength or
+                    ValidationRuleType.MaxLength or ValidationRuleType.Format or ValidationRuleType.Pattern or
+                    ValidationRuleType.Min or ValidationRuleType.Max or ValidationRuleType.Range)
+                {
+                    for (var i = 0; i < items.Count; i++)
+                        ValidateRule(items[i], rule, result, path + "/" + i);
+                }
+                else
+                {
+                    ValidateRule(value, rule, result, path);
+                }
             }
         }
 
@@ -184,10 +230,14 @@ namespace DevPossible.Ton
                     return value.Type == TonValueType.Undefined;
                 case "guid":
                 case "uuid":
-                    return value.Type == TonValueType.Guid;
+                    return value.Type == TonValueType.Guid || (value.Value is string guid && Guid.TryParse(guid, out _));
                 case "date":
                 case "datetime":
-                    return value.Type == TonValueType.Date;
+                    return value.Type == TonValueType.Date || (value.Value is string date &&
+                        DateTimeOffset.TryParseExact(date, new[] { "yyyy-MM-dd", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK" },
+                            CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out _));
+                case "object":
+                    return value.Type == TonValueType.Object;
                 case "array":
                     return value.Type == TonValueType.Array;
                 default:
@@ -303,16 +353,47 @@ namespace DevPossible.Ton
                     }
                     break;
 
+                case ValidationRuleType.Range:
+                    if ((value.Type == TonValueType.Integer || value.Type == TonValueType.Float) && rule.Parameters?.Length == 2)
+                    {
+                        var lower = Convert.ToDouble(rule.Parameters[0], CultureInfo.InvariantCulture);
+                        var upper = Convert.ToDouble(rule.Parameters[1], CultureInfo.InvariantCulture);
+                        if (value.ToDouble() < lower || value.ToDouble() > upper)
+                            result.AddError($"Value must be between {lower} and {upper}", path);
+                    }
+                    break;
+
+                case ValidationRuleType.Format:
+                    if (value.Value is string text && rule.Parameters?.Length > 0)
+                    {
+                        var format = rule.Parameters[0]?.ToString()?.ToLowerInvariant();
+                        if (format == "email" && !Regex.IsMatch(text, @"\A[^@\s]+@[^@\s]+\.[^@\s.]+\z"))
+                            result.AddError("Invalid email format", path);
+                        if (format == "url" && (!Uri.TryCreate(text, UriKind.Absolute, out var uri) ||
+                            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)))
+                            result.AddError("Invalid URL format", path);
+                    }
+                    break;
+
                 case ValidationRuleType.Pattern:
                     if (value.Type == TonValueType.String && rule.Parameters?.Length > 0)
                     {
                         var pattern = rule.Parameters[0]?.ToString();
                         if (!string.IsNullOrEmpty(pattern))
                         {
-                            var regex = new Regex(pattern);
-                            var str = value.ToString() ?? "";
-                            if (!regex.IsMatch(str))
-                                result.AddError($"Value does not match pattern: {pattern}", path);
+                            try
+                            {
+                                if (!Regex.IsMatch(value.ToString() ?? "", pattern, RegexOptions.None, TimeSpan.FromSeconds(1)))
+                                    result.AddError("Value does not match pattern", path);
+                            }
+                            catch (ArgumentException)
+                            {
+                                result.AddError("Invalid schema pattern", path);
+                            }
+                            catch (RegexMatchTimeoutException)
+                            {
+                                result.AddError("Schema pattern match timed out", path);
+                            }
                         }
                     }
                     break;
@@ -417,7 +498,6 @@ namespace DevPossible.Ton
                     // This is a positive validation, no check needed (duplicates are allowed by default)
                     break;
 
-                // Add more validation rule implementations as needed
             }
         }
     }

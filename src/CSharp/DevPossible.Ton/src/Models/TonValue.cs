@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text.RegularExpressions;
 
 namespace DevPossible.Ton
 {
@@ -11,10 +10,6 @@ namespace DevPossible.Ton
     /// </summary>
     public class TonValue
     {
-        private static readonly Regex GuidPattern = new Regex(
-            @"^(\{)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(\})?$",
-            RegexOptions.Compiled);
-
         /// <summary>
         /// Singleton marker for undefined values
         /// </summary>
@@ -71,15 +66,9 @@ namespace DevPossible.Ton
             if (ReferenceEquals(value, UndefinedMarker))
                 return new TonValue(UndefinedMarker, TonValueType.Undefined);
 
-            // Check for GuidValue marker (internal class from parser)
-            if (value.GetType().Name == "GuidValue")
-            {
-                var guidStr = value.GetType().GetProperty("Value")?.GetValue(value)?.ToString() ?? "";
-                return new TonValue(guidStr, TonValueType.Guid);
-            }
-
             return value switch
             {
+                TonDocumentParser.GuidValue guid => new TonValue(guid.Value, TonValueType.Guid),
                 string s => new TonValue(s, TonValueType.String),
                 bool b => new TonValue(b, TonValueType.Boolean),
                 int i => new TonValue(i, TonValueType.Integer),
@@ -87,7 +76,7 @@ namespace DevPossible.Ton
                 float f => new TonValue(f, TonValueType.Float),
                 double d => new TonValue(d, TonValueType.Float),
                 decimal dec => new TonValue(dec, TonValueType.Float),
-                DateTime dt => new TonValue(dt.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"), TonValueType.Date),
+                DateTime dt => new TonValue(dt.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", CultureInfo.InvariantCulture), TonValueType.Date),
                 Guid g => new TonValue(g.ToString(), TonValueType.Guid),
                 TonEnum e => new TonValue(e, TonValueType.Enum),
                 TonEnumSet es => new TonValue(es, TonValueType.EnumSet),
@@ -353,6 +342,8 @@ namespace DevPossible.Ton
             if (Type != TonValueType.Array || Value is not List<TonValue> arr)
                 return null;
 
+            if (index < 0)
+                index += arr.Count;
             if (index < 0 || index >= arr.Count)
                 return null;
 
@@ -410,7 +401,7 @@ namespace DevPossible.Ton
 
             // Check for undefined
             if (text.Equals("undefined", StringComparison.OrdinalIgnoreCase))
-                return new TonValue(null, TonValueType.Undefined);
+                return From(UndefinedMarker);
 
             // Check for null
             if (text.Equals("null", StringComparison.OrdinalIgnoreCase))
@@ -423,7 +414,7 @@ namespace DevPossible.Ton
                 return new TonValue(false, TonValueType.Boolean);
 
             // Check for GUID
-            if (GuidPattern.IsMatch(text))
+            if (Guid.TryParseExact(text, "D", out _) || Guid.TryParseExact(text, "B", out _))
                 return new TonValue(text, TonValueType.Guid);
 
             // Check for hexadecimal
@@ -445,7 +436,9 @@ namespace DevPossible.Ton
             }
 
             // Check for enum (pipe-delimited)
-            if (text.StartsWith("|") && text.EndsWith("|"))
+            if (text == "||")
+                return From(new TonEnumSet());
+            if (text.Length > 1 && text.StartsWith("|") && text.EndsWith("|"))
             {
                 var enumContent = text.Substring(1, text.Length - 2);
                 if (enumContent.Contains("|"))

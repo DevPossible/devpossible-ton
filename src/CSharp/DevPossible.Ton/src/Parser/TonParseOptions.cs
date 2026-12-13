@@ -21,14 +21,14 @@ namespace DevPossible.Ton
         public bool ApplyDefaults { get; set; } = true;
 
         /// <summary>
-        /// Whether to preserve comments in the parsed document
+        /// Keep comments in source order for document serialization.
         /// </summary>
-        public bool PreserveComments { get; set; } = false;
+        public bool PreserveComments { get; set; } = true;
 
         /// <summary>
-        /// Whether to strict mode for parsing (fail on any syntax errors)
+        /// Reject duplicate properties instead of retaining the last value.
         /// </summary>
-        public bool StrictMode { get; set; } = true;
+        public bool StrictMode { get; set; } = false;
 
         /// <summary>
         /// Whether to allow unknown properties not defined in the schema

@@ -100,7 +100,7 @@ namespace DevPossible.Ton.Tests.Integration
             root.GetProperty("flags")?.ToInt32().Should().Be(213);
             root.GetProperty("instanceId")?.ToGuid().Should().Be(Guid.Parse("550e8400-e29b-41d4-a716-446655440000"));
             root.GetProperty("lastBackup")?.IsNull.Should().BeTrue();
-            root.GetProperty("description")?.IsUndefined.Should().BeTrue();
+            root.GetProperty("description")!.IsUndefined.Should().BeTrue();
 
             // Check enums
             var logLevel = root.GetProperty("logLevel")?.Value as TonEnum;
@@ -118,7 +118,7 @@ namespace DevPossible.Ton.Tests.Integration
             pool?.GetProperty("min")?.ToInt32().Should().Be(5);
 
             // Check schemas
-            document2.Schemas?.Enums.Should().HaveCount(2);
+            document2.Schemas!.Enums.Should().HaveCount(2);
         }
 
         // @TestID: INT-BASIC-004
@@ -205,12 +205,12 @@ namespace DevPossible.Ton.Tests.Integration
             // Arrange
             var testData = new TestData
             {
-                Id = Guid.NewGuid(),
+                Id = Guid.Parse("3362eb4a-19ab-49fb-b3ad-0e3582802071"),
                 Name = "Test Object",
                 Count = 42,
                 IsActive = true,
                 Tags = new[] { "tag1", "tag2", "tag3" },
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = new DateTime(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc),
                 Metadata = new TestMetadata
                 {
                     Version = "1.0.0",
@@ -237,6 +237,7 @@ namespace DevPossible.Ton.Tests.Integration
             reconstructed.Name.Should().Be("Test Object");
             reconstructed.Count.Should().Be(42);
             reconstructed.IsActive.Should().BeTrue();
+            reconstructed.Should().BeEquivalentTo(testData);
         }
 
         // @TestID: INT-VALID-001

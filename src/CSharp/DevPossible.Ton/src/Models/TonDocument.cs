@@ -24,10 +24,18 @@ namespace DevPossible.Ton
         /// </summary>
         public TonSchemaCollection? Schemas { get; set; }
 
+        internal bool ApplyDefaults { get; set; } = true;
+
         /// <summary>
         /// The original source of the document (file path or identifier)
         /// </summary>
         public string? Source { get; set; }
+
+        /// <summary>
+        /// Original line and block comments in source order. Serialization emits
+        /// them as a preamble so edits never associate them with a different key.
+        /// </summary>
+        public IReadOnlyList<string> Comments { get; internal set; } = Array.Empty<string>();
 
         /// <summary>
         /// Creates a new TON document with an empty root object

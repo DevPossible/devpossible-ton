@@ -30,6 +30,14 @@ namespace DevPossible.Ton
 
             // Get appropriate serialization options
             var options = GetSerializationOptions(style);
+            options.IncludeSchema = document.Schemas != null;
+            options.OmitNullValues = false;
+            options.OmitUndefinedValues = false;
+            if (document.Header != null)
+            {
+                options.IncludeHeader = true;
+                options.TonVersion = document.Header.TonVersion;
+            }
 
             // Serialize with formatting
             return serializer.SerializeDocument(document, options);

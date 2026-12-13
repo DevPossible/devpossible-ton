@@ -123,7 +123,7 @@ namespace DevPossible.Ton
                 return property?.Value;
 
             // Navigate to child object
-            var child = GetChild(segments[0]);
+            var child = property?.Value as TonObject ?? GetChild(segments[0]);
             if (child != null && segments.Length > 1)
             {
                 return child.GetValue(segments.Skip(1).ToArray());
@@ -147,7 +147,7 @@ namespace DevPossible.Ton
             }
 
             // Navigate or create child object
-            var child = GetChild(segments[0]);
+            var child = GetProperty(segments[0])?.Value as TonObject ?? GetChild(segments[0]);
             if (child == null)
             {
                 child = new TonObject { ClassName = segments[0] };
@@ -170,151 +170,68 @@ namespace DevPossible.Ton
                    (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Nullable<>) && IsSimpleType(type.GetGenericArguments()[0]));
         }
 
-        private static object? ConvertValue(object value, Type targetType)
-        {
-            if (value == null) return null;
-
-            if (targetType == typeof(string))
-                return value.ToString();
-
-            if (targetType == typeof(int) || targetType == typeof(int?))
-                return Convert.ToInt32(value);
-
-            if (targetType == typeof(long) || targetType == typeof(long?))
-                return Convert.ToInt64(value);
-
-            if (targetType == typeof(double) || targetType == typeof(double?))
-                return Convert.ToDouble(value);
-
-            if (targetType == typeof(bool) || targetType == typeof(bool?))
-                return Convert.ToBoolean(value);
-
-            if (targetType == typeof(Guid) || targetType == typeof(Guid?))
-            {
-                if (value is string str)
-                    return Guid.Parse(str);
-                return value;
-            }
-
-            return value;
-        }
-
         /// <summary>
-        /// Converts this TON object to a typed object
+        /// Converts this TON object to a typed object.
         /// </summary>
         public T ToObject<T>() where T : new()
         {
-            var result = new T();
-            var type = typeof(T);
+            return (T)ToObject(typeof(T));
+        }
 
-            // Map properties
-            foreach (var prop in Properties)
+        private object ToObject(Type type)
+        {
+            var result = Activator.CreateInstance(type)!;
+            foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
-                var propertyName = prop.Key.TrimStart('@');
-                var propertyInfo = type.GetProperty(propertyName,
-                    BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+                if (property.SetMethod?.IsPublic != true || property.GetIndexParameters().Length != 0)
+                    continue;
 
-                if (propertyInfo != null && propertyInfo.CanWrite)
+                var target = property.PropertyType;
+                var value = GetProperty(property.Name);
+                if (target != typeof(string) && typeof(IEnumerable).IsAssignableFrom(target))
                 {
-                    try
-                    {
-                        var value = prop.Value.ConvertTo(propertyInfo.PropertyType);
-                        propertyInfo.SetValue(result, value);
-                    }
-                    catch
-                    {
-                        // Skip properties that can't be converted
-                    }
-                }
-            }
+                    var elements = value?.Value as List<TonValue>
+                        ?? GetChildren(property.Name).Select(TonValue.From).ToList();
+                    if (value == null && elements.Count == 0)
+                        continue;
 
-            // Map child objects to collection properties
-            var collectionProperties = type.GetProperties()
-                .Where(p => p.PropertyType != typeof(string) &&
-                           typeof(IEnumerable).IsAssignableFrom(p.PropertyType));
+                    var elementType = target.GetElementType() ?? target.GetGenericArguments().FirstOrDefault() ?? typeof(object);
+                    var listType = typeof(List<>).MakeGenericType(elementType);
+                    if (!target.IsArray && !target.IsAssignableFrom(listType))
+                        continue;
 
-            foreach (var collProp in collectionProperties)
-            {
-                // Check if property has an array value
-                var propValue = GetProperty(collProp.Name);
-                if (propValue != null && propValue.Type == TonValueType.Array && propValue.Value is List<object> arrayList)
-                {
-                    var elementType = collProp.PropertyType.IsArray
-                        ? collProp.PropertyType.GetElementType()
-                        : collProp.PropertyType.IsGenericType
-                            ? collProp.PropertyType.GetGenericArguments()[0]
-                            : typeof(object);
+                    var list = (IList)Activator.CreateInstance(listType)!;
+                    foreach (var item in elements)
+                        list.Add(ConvertValue(item, elementType));
 
-                    if (collProp.PropertyType.IsArray)
+                    if (target.IsArray)
                     {
-                        // Create array
-                        var array = Array.CreateInstance(elementType!, arrayList.Count);
-                        for (int i = 0; i < arrayList.Count; i++)
-                        {
-                            var convertedValue = ConvertValue(arrayList[i], elementType!);
-                            array.SetValue(convertedValue, i);
-                        }
-                        collProp.SetValue(result, array);
+                        var array = Array.CreateInstance(elementType, list.Count);
+                        list.CopyTo(array, 0);
+                        property.SetValue(result, array);
                     }
                     else
                     {
-                        // Create list
-                        var listType = typeof(List<>).MakeGenericType(elementType!);
-                        var list = Activator.CreateInstance(listType) as IList;
-                        foreach (var item in arrayList)
-                        {
-                            var convertedValue = ConvertValue(item, elementType!);
-                            list?.Add(convertedValue);
-                        }
-                        collProp.SetValue(result, list);
+                        property.SetValue(result, list);
                     }
                 }
-                else
+                else if (value != null)
                 {
-                    // Handle child objects as collection items (legacy support)
-                    var elementType = collProp.PropertyType.IsArray
-                        ? collProp.PropertyType.GetElementType()
-                        : collProp.PropertyType.IsGenericType
-                            ? collProp.PropertyType.GetGenericArguments()[0]
-                            : typeof(object);
-
-                    var childrenOfType = GetChildren(collProp.Name);
-                    if (childrenOfType.Any())
-                    {
-                        if (collProp.PropertyType.IsArray)
-                        {
-                            // Create array
-                            var array = Array.CreateInstance(elementType!, childrenOfType.Count());
-                            int index = 0;
-                            foreach (var child in childrenOfType)
-                            {
-                                var childObj = Activator.CreateInstance(elementType!);
-                                // Recursively convert child
-                                // This would need more implementation for complex types
-                                array.SetValue(childObj, index++);
-                            }
-                            collProp.SetValue(result, array);
-                        }
-                        else
-                        {
-                            // Create list
-                            var listType = typeof(List<>).MakeGenericType(elementType!);
-                            var list = Activator.CreateInstance(listType) as IList;
-
-                            foreach (var child in childrenOfType)
-                            {
-                                var childObj = Activator.CreateInstance(elementType!);
-                                // Recursively convert child
-                                // This would need more implementation for complex types
-                                list?.Add(childObj);
-                            }
-                            collProp.SetValue(result, list);
-                        }
-                    }
+                    var converted = ConvertValue(value, target);
+                    if (converted == null || target.IsInstanceOfType(converted))
+                        property.SetValue(result, converted);
                 }
             }
-
             return result;
+        }
+
+        private static object? ConvertValue(TonValue value, Type target)
+        {
+            if (target == typeof(TonValue))
+                return value;
+            if (value.Value is TonObject nested && !target.IsInstanceOfType(nested))
+                return nested.ToObject(target);
+            return value.ConvertTo(target);
         }
 
         /// <summary>
@@ -325,11 +242,20 @@ namespace DevPossible.Ton
             if (obj == null)
                 throw new ArgumentNullException(nameof(obj));
 
+            return FromObject(obj, new List<object>());
+        }
+
+        private static TonObject FromObject(object obj, List<object> ancestors)
+        {
+            if (ancestors.Any(parent => ReferenceEquals(parent, obj)))
+                throw new InvalidOperationException("Circular reference in object graph");
+            ancestors.Add(obj);
             var tonObject = new TonObject();
             var type = obj.GetType();
 
             // Set class name from type
-            tonObject.ClassName = type.Name;
+            if (char.IsLetter(type.Name[0]) || type.Name[0] == '_')
+                tonObject.ClassName = type.Name.Split('`')[0];
 
             // Map properties
             foreach (var prop in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
@@ -358,10 +284,10 @@ namespace DevPossible.Ton
                     if (itemType != null && IsSimpleType(itemType))
                     {
                         // Convert to array property
-                        var list = new List<object>();
+                        var list = new List<TonValue>();
                         foreach (var item in enumerable)
                         {
-                            list.Add(item);
+                            list.Add(TonValue.From(item));
                         }
                         tonObject.SetProperty(prop.Name, TonValue.From(list));
                     }
@@ -372,7 +298,7 @@ namespace DevPossible.Ton
                         {
                             if (item != null)
                             {
-                                var childObject = FromObject(item);
+                                var childObject = FromObject(item, ancestors);
                                 childObject.ClassName = prop.Name;
                                 tonObject.AddChild(childObject);
                             }
@@ -381,11 +307,13 @@ namespace DevPossible.Ton
                 }
                 else
                 {
-                    // Regular property
-                    tonObject.SetProperty(prop.Name, TonValue.From(value));
+                    if (!IsSimpleType(value.GetType()) && value is not TonObject && value is not TonEnum && value is not TonEnumSet && value is not TonValue)
+                        value = FromObject(value, ancestors);
+                    tonObject.SetProperty(prop.Name, value as TonValue ?? TonValue.From(value));
                 }
             }
 
+            ancestors.RemoveAt(ancestors.Count - 1);
             return tonObject;
         }
     }
