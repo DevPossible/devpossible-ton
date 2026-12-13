@@ -6,7 +6,7 @@ param([Parameter(Mandatory)][string]$Tag)
 $ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath "$PSScriptRoot/.."
 try {
-    $tags = @(git tag --points-at HEAD --list 'v*')
+    $tags = @(git tag --points-at HEAD)
     if ($LASTEXITCODE -or $Tag -cnotin $tags) { throw "Expected an existing release tag $Tag on HEAD." }
     $release = & ./update-version.ps1 -Check -FromCommits -ExcludeCurrentTag
     if ($Tag -cne "v$($release.Version)") {

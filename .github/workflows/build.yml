@@ -10,6 +10,36 @@ permissions:
   contents: read
 
 jobs:
+  # Preserve the independent status checks required by the main branch ruleset.
+  build-csharp:
+    name: Build and Test C#
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet test src/CSharp/DevPossible.Ton.Tests --configuration Release
+
+  build-javascript:
+    name: Build and Test JavaScript
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/JavaScript/devpossible-ton
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - run: npm ci
+      - run: npm test -- --runInBand
+      - run: npm run test:package
+
   validate:
     runs-on: ubuntu-latest
     defaults:
@@ -45,6 +75,3 @@ jobs:
         run: ./pack.ps1
       - name: Verify the checkout is unchanged
         run: git diff --exit-code HEAD
-
-  python-compatibility:
-    uses: ./.github/workflows/python-compatibility.yml

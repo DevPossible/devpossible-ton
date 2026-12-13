@@ -26,9 +26,11 @@ if ((Get-TonGitOutput @('rev-parse', '--is-shallow-repository')) -eq 'true') {
     throw 'Release calculation requires full history and tags. Fetch with --unshallow --tags.'
 }
 $head = Get-TonGitOutput @('rev-parse', '--verify', '--end-of-options', "$Revision^{commit}")
-$tags = @(Get-TonGitOutput @('tag', '--merged', $head, '--list', 'v*'))
+# On Unix a native command argument of v* can expand to version.json.
+# Filter the raw ref names below, independently of working tree contents.
+$tags = @(Get-TonGitOutput @('tag', '--merged', $head))
 if ($ExcludeCurrentTag) {
-    $current = @(Get-TonGitOutput @('tag', '--points-at', $head, '--list', 'v*'))
+    $current = @(Get-TonGitOutput @('tag', '--points-at', $head))
     $tags = @($tags | Where-Object { $_ -cnotin $current })
 }
 $releases = @($tags | Where-Object {

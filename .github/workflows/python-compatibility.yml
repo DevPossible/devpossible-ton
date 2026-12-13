@@ -2,17 +2,22 @@ name: Python compatibility
 
 on:
   workflow_call:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main, dev ]
 
 permissions:
   contents: read
 
 jobs:
   test:
+    name: Build and Test Python
     # Keep the runner image compatible with setup-python's legacy interpreter builds.
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        python-version: ['3.8', '3.9', '3.10', '3.11']
+        python-version: ['3.8', '3.9', '3.10', '3.11', '3.12']
     steps:
       - uses: actions/checkout@v4
         with:

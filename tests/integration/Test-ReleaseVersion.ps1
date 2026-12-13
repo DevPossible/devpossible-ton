@@ -162,6 +162,8 @@ try {
     Invoke-FixtureCommit 'build(release): establish the baseline'
     Assert-ReleaseFailure -Case 'history with no release tag' -Pattern 'tag|baseline'
     Invoke-FixtureGit @('tag', '-a', 'v0.1.8', '-m', 'Initial release')
+    # Detect accidental expansion of tag wildcards by PowerShell on Linux.
+    Set-Content -LiteralPath version.json -Value '{}'
     Assert-Release -Version '0.1.8' -BaseTag 'v0.1.8' -Bump 'none' -Options @{ Channel = 'auto' }
 
     # A tag on a different branch and a Go submodule tag must not become the base.
