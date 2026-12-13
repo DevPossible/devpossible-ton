@@ -31,6 +31,8 @@ export default [{
   plugins: [
     typescript({
       tsconfig: './tsconfig.json',
+      // The plugin default uses a nullable extglob that patched picomatch rejects.
+      include: ['**/*.ts'],
       clean: true,
       tsconfigOverride: { compilerOptions: { declaration: false, declarationMap: false } }
     })
