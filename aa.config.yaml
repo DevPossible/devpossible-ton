@@ -7,7 +7,7 @@ targets:
   - codex
 stack:
   description: TON libraries and shared Gherkin contracts
-  languages: [CSharp, TypeScript, Python, PowerShell]
+  languages: [CSharp, TypeScript, Python, Go, Rust, PowerShell]
   platforms: [Windows, Linux, macOS]
   containers: false
 tools:
@@ -32,7 +32,7 @@ tools:
   - name: Node.js
     language: TypeScript
     category: build
-    version: '22.0'
+    version: '22.13'
     check: node --version
     install: { windows: winget install OpenJS.NodeJS.LTS, macos: brew install node, linux: sudo apt-get install nodejs npm }
   - name: Python
@@ -41,6 +41,18 @@ tools:
     version: '3.12'
     check: python --version
     install: { windows: winget install Python.Python.3.12, macos: brew install python@3.12, linux: sudo apt-get install python3.12 python3.12-venv }
+  - name: Go
+    language: Go
+    category: build
+    version: '1.22'
+    check: go version
+    install: { windows: winget install GoLang.Go, macos: brew install go, linux: sudo apt-get install golang-go }
+  - name: Cargo
+    language: Rust
+    category: build
+    version: '1.85'
+    check: cargo --version
+    install: { windows: winget install Rustlang.Rustup, macos: brew install rustup, linux: sudo apt-get install rustup }
 conventions:
   ticket:
     project: TON

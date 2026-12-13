@@ -100,7 +100,7 @@ function Invoke-TonTest {
             if ($Tier -eq 'E2E' -or $Configuration -ne 'Release') {
                 Invoke-TonCommand dotnet @('build', 'src/CSharp/DevPossible.Ton', '-c', 'Release', '--no-restore')
             }
-            Invoke-TonCommand pwsh @('-NoProfile', '-NonInteractive', '-File', 'scripts/Test-Conformance.ps1')
+            Invoke-TonCommand pwsh @('-NoProfile', '-NonInteractive', '-File', 'scripts/Test-Conformance.ps1', '-SkipBuild')
         }
     }
 }
@@ -111,6 +111,9 @@ if ($Tier -eq 'E2E' -and ($Language -ne 'All' -or $Filter -or $Coverage)) {
 Push-Location -LiteralPath $PSScriptRoot
 try {
     Invoke-TonCommand pwsh @('-NoProfile', '-NonInteractive', '-File', 'scripts/Test-Requirements.ps1')
+    if ($Tier -in 'All', 'Integration' -and $Language -eq 'All' -and !$Filter) {
+        Invoke-TonCommand (Get-TonPythonPath) @('-m', 'unittest', 'discover', '-s', 'tests/integration')
+    }
     $suites = @()
     if ($Tier -ne 'E2E') { $suites += Get-TonLanguage $Language }
     if ($Tier -in 'All', 'E2E' -and $Language -eq 'All' -and !$Filter) { $suites += 'E2E' }

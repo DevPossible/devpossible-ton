@@ -1,0 +1,28 @@
+name: Python compatibility
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Keep the runner image compatible with setup-python's legacy interpreter builds.
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python-version: ['3.8', '3.9', '3.10', '3.11']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Restore Python dependencies
+        shell: pwsh
+        run: ./initialize.ps1 -Language Python -Python (Get-Command python).Source
+      - name: Run Python tests
+        shell: pwsh
+        run: ./test.ps1 -Language Python

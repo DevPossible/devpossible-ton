@@ -19,6 +19,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  python-compatibility:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/python-compatibility.yml
+
   verify:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -78,7 +82,7 @@ jobs:
           include-hidden-files: true
 
   publish:
-    needs: verify
+    needs: [verify, python-compatibility]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
