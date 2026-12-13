@@ -94,15 +94,33 @@ try {
     }
 
     if (Test-Path -LiteralPath '.git') {
-        $hook = Invoke-TonCommand git @('rev-parse', '--git-path', 'hooks/pre-commit')
         $localHooks = Invoke-TonCommand git @('rev-parse', '--git-common-dir')
-        $default = Join-Path $localHooks 'hooks/pre-commit'
-        if (([IO.Path]::GetFullPath($hook, $PSScriptRoot) -ne [IO.Path]::GetFullPath($default, $PSScriptRoot)) -or
-            ((Test-Path -LiteralPath $hook) -and !(Select-String -LiteralPath $hook -SimpleMatch '# aa-sdlc: feature files' -Quiet))) {
-            Write-Warning 'Kept custom Git hooks. The same feature check runs in build.ps1 and test.ps1.'
-        } else {
-            New-Item -ItemType Directory -Path (Split-Path -Parent $hook) -Force | Out-Null
-            Copy-Item -LiteralPath '.githooks/pre-commit' -Destination $hook
+        $markers = @{
+            'pre-commit' = '# aa-sdlc: feature files'
+            'commit-msg' = '# aa-sdlc: conventional commits'
+        }
+        foreach ($name in $markers.Keys) {
+            $hook = Invoke-TonCommand git @('rev-parse', '--git-path', "hooks/$name")
+            $default = Join-Path $localHooks "hooks/$name"
+            $folder = Split-Path -Parent $hook
+            $existing = Get-Item -LiteralPath $hook -Force -ErrorAction SilentlyContinue
+            $directory = Get-Item -LiteralPath $folder -Force -ErrorAction SilentlyContinue
+            # Migrate only the exact, unmodified aa init 0.6.0 hook. Keep it for older worktrees.
+            $stock = $name -eq 'commit-msg' -and $existing -and !$existing.PSIsContainer -and
+                !$existing.LinkType -and (Get-FileHash -LiteralPath $hook).Hash -eq
+                    'A397A976A3FEA29E90C742C594CE436967DC6A2C39DEE9C0CF2C68DC1A0950C0'
+            if (([IO.Path]::GetFullPath($hook, $PSScriptRoot) -cne [IO.Path]::GetFullPath($default, $PSScriptRoot)) -or
+                ($directory -and ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) -or
+                (!$stock -and $existing -and ($existing.PSIsContainer -or $existing.LinkType -or
+                    !(Select-String -LiteralPath $hook -SimpleMatch $markers[$name] -Quiet)))) {
+                Write-Warning "Kept custom Git hook configuration for $name."
+                continue
+            }
+            New-Item -ItemType Directory -Path $folder -Force | Out-Null
+            if ($stock) {
+                [IO.File]::Copy($existing.FullName, "$($existing.FullName).aa-original", $false)
+            }
+            Copy-Item -LiteralPath ".githooks/$name" -Destination $hook
             if (!$IsWindows) { Invoke-TonCommand chmod @('+x', $hook) }
         }
     }

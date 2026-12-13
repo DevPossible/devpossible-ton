@@ -1,0 +1,13 @@
+#!/bin/sh
+# aa-sdlc: conventional commits with a TON ticket.
+set -eu
+# Git shares this hooks directory with worktrees that may predate the validator.
+if ! test -f scripts/Test-CommitMessage.ps1; then
+    original="$(git rev-parse --git-path hooks/commit-msg.aa-original)"
+    if test -f "$original"; then exec sh "$original" "$1"; fi
+    exit 0
+fi
+if test -s "$(git rev-parse --git-path MERGE_HEAD)"; then
+    exit 0
+fi
+pwsh -NoProfile -NonInteractive -File scripts/Test-CommitMessage.ps1 -MessageFile "$1" >/dev/null

@@ -1,21 +1,27 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    Increment the TON package patch version, set -Version, or verify with -Check.
+    Derive TON package versions from Conventional Commits, or verify with -Check.
 .DESCRIPTION
     -Check is read-only. -CompareTo enforces a strict increase for a release.
-    -Commit is optional and requires an unchanged index and clean target files.
+    -FromCommits also verifies the release calculation during -Check.
+    -Version asserts the expected result. Use -Channel to choose a prerelease.
+    -Commit requires a ticket, an unchanged index and clean target files.
 #>
 [CmdletBinding()]
 param(
     [string]$Version,
+    [ValidateSet('auto', 'stable', 'alpha', 'beta', 'rc')][string]$Channel = 'auto',
     [switch]$Check,
+    [switch]$FromCommits,
+    [switch]$ExcludeCurrentTag,
     [string]$CompareTo,
+    [ValidatePattern('^TON-[1-9][0-9]*$')][string]$Ticket,
     [switch]$Commit
 )
 $ErrorActionPreference = 'Stop'
 
-function Get-TonVersions([string]$Value) {
+function Get-TonVersion([string]$Value) {
     # Limit releases to versions with unambiguous NuGet, npm and PyPI spellings.
     $number = '(?:0|[1-9][0-9]*)'
     if ($Value -cnotmatch "\A(?<base>$number\.$number\.$number)(?:-(?<stage>alpha|beta|rc)(?:\.(?<seq>[1-9][0-9]*))?)?\z") {
@@ -41,45 +47,58 @@ try {
     $doc = 'src/CSharp/DevPossible.Ton/README.md'
     $js = 'src/JavaScript/devpossible-ton'
     $py = 'src/Python/devpossible_ton/setup.py'
-    $paths = @('version.json', $cs, $doc, "$js/package.json", "$js/package-lock.json", $py)
+    $paths = @('version.json', $cs, $doc, "$js/package.json", "$js/package-lock.json", $py,
+        'src/Rust/Cargo.toml', 'src/Rust/Cargo.lock', 'tests/e2e/rust/Cargo.lock')
     $text = @{}
     foreach ($path in $paths) { $text[$path] = Get-Content -Raw -LiteralPath $path }
-    $current = Get-TonVersions ($text['version.json'] | ConvertFrom-Json).library_version
+    $current = Get-TonVersion ($text['version.json'] | ConvertFrom-Json).library_version
     $setupPattern = '(?m)\bversion\s*=\s*"([^"]+)"'
     $docPattern = '(?<=<PackageReference Include="DevPossible\.Ton" Version=")[^"]+'
     if ([regex]::Matches($text[$py], $setupPattern).Count -ne 1) {
         throw "Expected exactly one package version in $py."
     }
+    if ($ExcludeCurrentTag -and !($Check -and $FromCommits)) {
+        throw '-ExcludeCurrentTag requires -Check -FromCommits.'
+    }
+    if (!$Check -or $FromCommits) {
+        if ($Channel -eq 'auto' -and ($Check -or $Version)) {
+            $expected = if ($Version) { $Version } else { $current.Version }
+            $Channel = if ($expected -cmatch '-(alpha|beta|rc)\b') { $Matches[1] } else { 'stable' }
+        }
+        $plan = & ./scripts/Get-ReleaseVersion.ps1 -Channel $Channel -ExcludeCurrentTag:$ExcludeCurrentTag
+        if ($Version) { Assert-TonVersion -Path 'commit history' -Actual $Version -Expected $plan.Version }
+        if ($plan.Tag -ceq $plan.BaseTag) {
+            throw "No releasable changes since $($plan.BaseTag)."
+        }
+        $Version = $plan.Version
+    }
     if ($Check) {
         if ($Commit) { throw '-Check cannot commit.' }
-        if ($Version) { Assert-TonVersion 'version.json' $current.Version $Version }
+        if ($Version) { Assert-TonVersion -Path 'version.json' -Actual $current.Version -Expected $Version }
         if ($CompareTo) {
-            $previous = Get-TonVersions $CompareTo
+            $previous = Get-TonVersion $CompareTo
             if ([semver]$current.Version -le [semver]$previous.Version) {
                 throw "Release $($current.Version) must be newer than $CompareTo."
             }
         }
         $project = ([xml]$text[$cs]).Project.PropertyGroup
-        Assert-TonVersion "$cs Version" $project.Version $current.Version
-        Assert-TonVersion "$cs PackageVersion" $project.PackageVersion $current.Version
-        Assert-TonVersion $doc ([regex]::Match($text[$doc], $docPattern).Value) $current.Version
+        Assert-TonVersion -Path "$cs Version" -Actual $project.Version -Expected $current.Version
+        Assert-TonVersion -Path "$cs PackageVersion" -Actual $project.PackageVersion -Expected $current.Version
+        Assert-TonVersion -Path $doc -Actual ([regex]::Match($text[$doc], $docPattern).Value) -Expected $current.Version
         $package = $text["$js/package.json"] | ConvertFrom-Json
         $lock = $text["$js/package-lock.json"] | ConvertFrom-Json -AsHashtable
-        Assert-TonVersion "$js/package.json" $package.version $current.Version
-        Assert-TonVersion "$js/package-lock.json" $lock.version $current.Version
-        Assert-TonVersion 'npm lock root' $lock.packages[''].version $current.Version
-        Assert-TonVersion $py ([regex]::Match($text[$py], $setupPattern).Groups[1].Value) $current.PythonVersion
+        Assert-TonVersion -Path "$js/package.json" -Actual $package.version -Expected $current.Version
+        Assert-TonVersion -Path "$js/package-lock.json" -Actual $lock.version -Expected $current.Version
+        Assert-TonVersion -Path 'npm lock root' -Actual $lock.packages[''].version -Expected $current.Version
+        Assert-TonVersion -Path $py -Actual ([regex]::Match($text[$py], $setupPattern).Groups[1].Value) -Expected $current.PythonVersion
+        & ./scripts/Sync-RustVersion.ps1 -Check -Version $current.Version
         return $current
     }
 
     if ($CompareTo) { throw '-CompareTo requires -Check.' }
-    if (-not $Version) {
-        $old = [semver]$current.Version
-        $Version = "$($old.Major).$($old.Minor).$($old.Patch + 1)"
-        if ($old.PreReleaseLabel) { $Version += "-$($old.PreReleaseLabel)" }
-    }
-    $target = Get-TonVersions $Version
+    $target = Get-TonVersion $Version
     if ($Commit) {
+        if ($Ticket -cnotmatch '^TON-[1-9][0-9]*$') { throw '-Commit requires -Ticket TON-<number>.' }
         $changed = git status --porcelain -- @paths
         if ($LASTEXITCODE -ne 0 -or $changed) { throw 'Commit requires clean version files.' }
         git diff --cached --quiet
@@ -94,8 +113,11 @@ try {
     }
     try {
         # npm owns both the manifest and the lockfile. Never run package hooks here.
-        npm --prefix $js version $Version --no-git-tag-version --ignore-scripts --allow-same-version
+        $npmArguments = @('--prefix', $js, 'version', $Version, '--no-git-tag-version',
+            '--ignore-scripts', '--allow-same-version')
+        npm @npmArguments
         if ($LASTEXITCODE -ne 0) { throw 'npm version failed.' }
+        & ./scripts/Sync-RustVersion.ps1 -Version $Version
         foreach ($path in $new.Keys) {
             Set-Content -LiteralPath $path -Value $new[$path] -NoNewline -Encoding utf8NoBOM
         }
@@ -113,7 +135,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Failed to stage version files.' }
         git diff --cached --check -- @paths
         if ($LASTEXITCODE -ne 0) { throw 'Staged version changes failed git diff --check.' }
-        git commit -m "chore(release): set package version to $Version" -- @paths
+        git commit -m "chore(release): set package version to $Version" -m $Ticket -- @paths
         if ($LASTEXITCODE -ne 0) { throw 'Version commit failed.' }
     }
 }
