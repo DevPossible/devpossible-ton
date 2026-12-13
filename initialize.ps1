@@ -41,8 +41,6 @@ function Get-TonLanguage {
         if ($Selection -notin @('All', $name)) { continue }
         if (Test-Path -LiteralPath (Join-Path $PSScriptRoot $projects[$name]) -PathType Leaf) {
             $name
-        } elseif ($Selection -eq 'All' -and $name -in 'Go', 'Rust') {
-            Write-Warning "$name has no project manifest yet."
         } else {
             throw "Missing $($projects[$name])."
         }

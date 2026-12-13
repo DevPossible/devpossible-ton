@@ -92,6 +92,8 @@ try {
         Copy-Item -LiteralPath (Join-Path $metadata.target_directory "package/$crate") -Destination $stage
     }
 
+    Invoke-TonCommand pwsh @('-NoProfile', '-NonInteractive', '-File', 'scripts/Test-NativePackages.ps1',
+        '-Directory', $stage)
     if (!$dirty -and ((Invoke-TonCommand git @('status', '--porcelain')) -or
         (Invoke-TonCommand git @('rev-parse', '--verify', 'HEAD')) -cne $head)) {
         throw 'Source changed during packaging. The artifact set is incomplete.'

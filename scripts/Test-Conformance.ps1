@@ -1,7 +1,11 @@
 #Requires -Version 7.0
 <# Exchange the shared TON-3 / TON-4 fixtures through every language's public API. #>
 [CmdletBinding()]
-param([string]$ExamplesPath)
+param(
+    [string]$ExamplesPath,
+    # Root E2E has already rebuilt JavaScript as part of its packed consumer test.
+    [switch]$SkipBuild
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -17,7 +21,7 @@ if ($ExamplesPath) {
 
 Push-Location -LiteralPath $root
 try {
-    if (-not (Test-Path -LiteralPath 'src/JavaScript/devpossible-ton/dist/index.esm.js')) {
+    if (-not $SkipBuild) {
         npm --prefix src/JavaScript/devpossible-ton run build
         if ($LASTEXITCODE) { throw 'Could not build the JavaScript library.' }
     }

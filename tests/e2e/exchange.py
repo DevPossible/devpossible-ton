@@ -19,6 +19,8 @@ CONSUMERS = {
     "C#": ["dotnet", "tests/e2e/dotnet/bin/Release/net8.0/Consumer.dll"],
     "JavaScript": ["node", "tests/e2e/javascript.mjs"],
     "Python": [sys.executable, "-X", "utf8", "tests/e2e/python_consumer.py"],
+    "Go": ["go", "-C", "tests/e2e/go", "run", "-mod=readonly", "."],
+    "Rust": ["cargo", "run", "--locked", "--quiet", "--manifest-path", "tests/e2e/rust/Cargo.toml"],
 }
 
 
@@ -56,8 +58,22 @@ def fixtures(examples):
         "fraction": 3.125,
         "quote": 'a"b',
         "path": "a\\b",
+        "enum": 1,
+        "enumset": 2,
+        "TRUE": 3,
+        "FALSE": 4,
+        "Null": 5,
+        "@id": 6,
+        "id": 9,
+        "ID": 10,
+        "a-b": 7,
+        "123.5": 8,
+        "control": "A\b\fB",
     }
     yield Case("literal JSON keys", json.dumps(nested, ensure_ascii=False), nested)
+    # @TestID: PRS-KEY-101 F-012-07, SER-COMPLEX-005, PRS-BASIC-013
+    edge = {"true": "text", "null": "x", "undefined": 1, "é": 2, "path": "a\n\\foo", "big": 1e20}
+    yield Case("keywords, escapes and exponent", json.dumps(edge, ensure_ascii=False), edge)
     yield Case(
         "inherited field",
         "{(ldl)}\n#! {(ldl) /constructor = string(required) }",
