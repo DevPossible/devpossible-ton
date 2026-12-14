@@ -4,7 +4,7 @@ Use PowerShell 7.2 or later. The module bundles the TON .NET library, so reading
 
 ## Read and edit
 
-After the first [Gallery release](https://www.powershellgallery.com/packages/DevPossible.Ton) install with `Install-Module DevPossible.Ton -Scope CurrentUser`. Import the module once per session.
+Install from the [PowerShell Gallery](https://www.powershellgallery.com/packages/DevPossible.Ton) with `Install-Module DevPossible.Ton -Scope CurrentUser`. Import the module once per session.
 
 ```powershell
 Import-Module DevPossible.Ton

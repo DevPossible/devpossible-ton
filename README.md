@@ -1,6 +1,6 @@
 # TON libraries
 
-Text Object Notation (TON) supports comments, typed values and embedded validation rules. See the [format specification](https://tonspec.com). See the [1.0.0 release notes](docs/releases/1.0.0.md) for installation commands and migration guidance.
+Text Object Notation (TON) supports comments, typed values and embedded validation rules. See the [format specification](https://tonspec.com). See the [1.1.0 release notes](docs/releases/1.1.0.md) for installation commands and migration guidance.
 
 | Runtime | Package or module | Reject duplicate keys for LDL |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ Install-Package DevPossible.Ton
 ### Via PackageReference
 
 ```xml
-<PackageReference Include="DevPossible.Ton" Version="1.0.0" />
+<PackageReference Include="DevPossible.Ton" Version="1.1.0" />
 ```
 
 ## Quick Start
