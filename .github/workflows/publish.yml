@@ -312,7 +312,10 @@ jobs:
         run: cargo publish --locked --registry crates-io --manifest-path src/Rust/Cargo.toml
 
   create-release:
-    if: github.event_name == 'push'
+    # A tag skips the recovery job upstream of publish. Check the required jobs explicitly.
+    if: >-
+      !cancelled() && github.event_name == 'push' &&
+      needs.verify.result == 'success' && needs.publish.result == 'success'
     needs: [verify, publish]
     runs-on: ubuntu-latest
     permissions:
