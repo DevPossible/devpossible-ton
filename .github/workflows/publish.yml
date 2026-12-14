@@ -14,6 +14,10 @@ on:
         required: true
         type: choice
         options: [Rust, CSharp, JavaScript, Python]
+      numbered_wheel:
+        description: Publish only wheel build 1 when PyPI has reserved both original filenames
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -174,9 +178,65 @@ jobs:
           $base = ".dist/$env:RELEASE_SHA/devpossible_ton-$($release.PythonVersion)"
           python -m pip install twine
           if ($LASTEXITCODE) { throw 'Twine installation failed.' }
-          python -m twine check --strict "$base-py3-none-any.whl" "$base.tar.gz"
+          $wheel = "$base-py3-none-any.whl"
+          if ('${{ inputs.numbered_wheel }}' -eq 'true') {
+            python -m pip install wheel
+            if ($LASTEXITCODE) { throw 'Wheel installation failed.' }
+            python -m wheel tags --build 1 $wheel
+            if ($LASTEXITCODE) { throw 'Wheel build numbering failed.' }
+            $wheel = "$base-1-py3-none-any.whl"
+          }
+          python -m twine check --strict $wheel "$base.tar.gz"
           if ($LASTEXITCODE) { throw 'Python package check failed.' }
-          "base=$base" >> $env:GITHUB_OUTPUT
+          "wheel=$wheel" >> $env:GITHUB_OUTPUT
+          if ('${{ inputs.numbered_wheel }}' -ne 'true') {
+            "source=$base.tar.gz" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Host 'PyPI has reserved the source filename. Distribute the verified source archive on GitHub.'
+          }
+      - name: Compare the numbered wheel with the original and test the installed package
+        if: matrix.language == 'Python' && inputs.numbered_wheel
+        env:
+          WHEEL: ${{ steps.python.outputs.wheel }}
+        run: |
+          python -I - <<'PY'
+          import os
+          from email import message_from_bytes
+          from zipfile import ZipFile
+
+          path = os.environ["WHEEL"]
+          original = path.removesuffix("-1-py3-none-any.whl") + "-py3-none-any.whl"
+          with ZipFile(original) as before, ZipFile(path) as after:
+              if sorted(before.namelist()) != sorted(after.namelist()):
+                  raise SystemExit("Wheel file list changed")
+              for name in before.namelist():
+                  if name.endswith(".dist-info/WHEEL"):
+                      metadata = message_from_bytes(after.read(name))
+                      if metadata.get("Build") != "1":
+                          raise SystemExit("Wheel build number missing")
+                      del metadata["Build"]
+                      if metadata.items() != message_from_bytes(before.read(name)).items():
+                          raise SystemExit("Unexpected wheel metadata change")
+                  elif not name.endswith(".dist-info/RECORD") and before.read(name) != after.read(name):
+                      raise SystemExit("Wheel payload changed")
+          PY
+          python -m pip install --no-index --no-deps "$WHEEL"
+          python -I - <<'PY'
+          import devpossible_ton as ton
+          doc = ton.parse("{(ldl) id='tie'} #! {(ldl) /id=string(required)}", ton.TonParseOptions(strict_mode=True))
+          if not ton.validate(doc).is_valid or doc.to_json()["id"] != "tie":
+              raise SystemExit("Numbered wheel consumer failed")
+          PY
+          sha256sum "$WHEEL" | tee wheel.sha256
+      - uses: actions/upload-artifact@v4
+        if: matrix.language == 'Python' && inputs.numbered_wheel
+        with:
+          name: python-build-1-${{ env.RELEASE_SHA }}
+          path: |
+            ${{ steps.python.outputs.wheel }}
+            wheel.sha256
+          include-hidden-files: true
+          if-no-files-found: error
       - name: Publish NuGet package
         if: matrix.language == 'CSharp'
         shell: pwsh
@@ -189,17 +249,20 @@ jobs:
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: ./publish.ps1 -Language JavaScript -SkipBuild -Force
-      - name: Publish Python wheel and source distribution
+      - name: Publish verified Python distributions
         if: matrix.language == 'Python'
         shell: pwsh
         env:
-          DIST_BASE: ${{ steps.python.outputs.base }}
+          WHEEL: ${{ steps.python.outputs.wheel }}
+          SDIST: ${{ steps.python.outputs.source }}
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
         run: |
           if (!$env:TWINE_PASSWORD) { throw 'Missing PyPI credential.' }
-          foreach ($suffix in '-py3-none-any.whl', '.tar.gz') {
-            $file = "$env:DIST_BASE$suffix"
+          if (!$env:WHEEL) { throw 'Missing verified wheel.' }
+          $files = @($env:WHEEL)
+          if ($env:SDIST) { $files += $env:SDIST }
+          foreach ($file in $files) {
             Write-Host "Uploading $file"
             # Keep verbose responses in memory. Only emit fixed diagnostic messages.
             $result = python -m twine upload --non-interactive --disable-progress-bar --verbose --repository-url https://upload.pypi.org/legacy/ $file 2>&1
