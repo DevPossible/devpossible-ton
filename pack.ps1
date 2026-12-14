@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+#Requires -Version 7.2
 <#
 .SYNOPSIS
     Build, lint, test and collect local packages. No package is uploaded.
@@ -12,6 +12,10 @@ param([switch]$AllowDirty)
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/initialize.ps1"
+
+if (!(Get-Command Microsoft.PowerShell.PSResourceGet\Compress-PSResource -ErrorAction SilentlyContinue)) {
+    throw 'Packaging requires Microsoft.PowerShell.PSResourceGet with Compress-PSResource. See CI-CD.md.'
+}
 
 function Get-TonChecksum {
     param([string]$Directory, [string[]]$Files)

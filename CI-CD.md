@@ -61,7 +61,7 @@ After committing, run `./pack.ps1` on the clean release candidate. Recheck the p
 
 ## PowerShell Gallery
 
-[TON-9](https://devpossible.atlassian.net/browse/TON-9) packages the [PowerShell module](src/PowerShell/DevPossible.Ton/) from the .NET assembly in the verified NuGet package. Packaging needs `Compress-PSResource` from Microsoft.PowerShell.PSResourceGet. The generated module manifest uses the root package version. Preview labels such as `alpha.1` become `alpha1` in the staged manifest. Only stable releases upload to the Gallery.
+[TON-9](https://devpossible.atlassian.net/browse/TON-9) packages the [PowerShell module](src/PowerShell/DevPossible.Ton/) from the .NET assembly in the verified NuGet package. Packaging needs PowerShell 7.2 or later and Microsoft.PowerShell.PSResourceGet with `Compress-PSResource` and `Publish-PSResource -NupkgPath`. Install the tooling with `Install-Module Microsoft.PowerShell.PSResourceGet -Scope CurrentUser` if these commands are missing. Consumers only need PowerShell 7.2 or later. The generated module manifest uses the root package version. Preview labels such as `alpha.1` become `alpha1` in the staged manifest. Only stable releases upload to the Gallery.
 
 The module and NuGet packages share a filename but target different registries. The Gallery package lives under `powershell/` in the checked artifact. Both Windows and Linux verify its SHA-256, compare the DLL to NuGet, load the packaged module in a fresh process and run Pester 5.7.1. Zero tests, skips, failures or module coverage below 80% block publication.
 
