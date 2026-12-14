@@ -138,19 +138,22 @@ Describe 'DevPossible.Ton PowerShell module' {
         $doc.RootObject['empty'].GetArrayCount() | Should -Be 0
     }
 
+    # @TestID: PRS-BASIC-012 @F-008-14
+    # @TestID: SER-BASIC-012 @F-010-14
     It 'keeps undefined distinct from null when compressing a document' {
         $doc = '{pending=undefined, empty=null}' | ConvertFrom-Ton | ConvertTo-Ton -Compress | ConvertFrom-Ton
         $doc.RootObject['pending'].IsUndefined | Should -BeTrue
         $doc.RootObject['empty'].Type.ToString() | Should -BeExactly 'Null'
     }
 
+    # @TestID: EDG-EDGE-014 @F-002-42
     It 'rejects unsupported roots, cycles and nonfinite numbers' {
         { ConvertTo-Ton -InputObject @(1, 2) } | Should -Throw
         { ConvertTo-Ton -InputObject 'text' } | Should -Throw
         { @{ value = [double]::NaN } | ConvertTo-Ton } | Should -Throw
         $cycle = @{}
         $cycle.self = $cycle
-        { ConvertTo-Ton -InputObject $cycle } | Should -Throw
+        { ConvertTo-Ton -InputObject $cycle } | Should -Throw '*Circular reference*'
     }
 
     # @TestID: FMT-FORMAT-003 @F-003-03
@@ -214,6 +217,7 @@ Describe 'DevPossible.Ton PowerShell module' {
         (Import-Ton $file).GetValue('/id') | Should -BeExactly 'new'
     }
 
+    # @TestID: INT-BASIC-004 @F-004-05
     It 'keeps the target untouched on WhatIf and multiple pipeline inputs' {
         $path = Join-Path $TestDrive 'pipeline.ton'
         Export-Ton -InputObject @{ id = 1 } -LiteralPath $path -WhatIf
@@ -225,8 +229,13 @@ Describe 'DevPossible.Ton PowerShell module' {
         (Import-Ton $path).GetValue('/id') | Should -Be 1
     }
 
+    # @TestID: EDG-ERROR-029 @F-002-55
+    # @TestID: PRS-DUP-101 @F-012-02
     It 'distinguishes invalid file content from file access failures' {
         $path = Join-Path $TestDrive 'bad.ton'
+        { Import-Ton -LiteralPath 'Variable:bad' } | Should -Throw '*file system path*'
+        { Test-Ton -LiteralPath 'Variable:bad' } | Should -Throw '*file system path*'
+        { @{ id = 1 } | Export-Ton 'Variable:bad' -WhatIf } | Should -Throw '*file system path*'
         { Import-Ton $path } | Should -Throw
         { Test-Ton -LiteralPath $path } | Should -Throw
         [IO.File]::WriteAllText($path, '{id=1, id=2}')
