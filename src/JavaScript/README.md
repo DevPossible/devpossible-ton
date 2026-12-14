@@ -2,7 +2,7 @@
 
 **Developed by DevPossible, LLC**
 **Contact: support@devpossible.com**
-**GitHub: https://github.com/DevPossible/DevPossible.Ton**
+**GitHub: https://github.com/DevPossible/devpossible-ton**
 
 JavaScript/TypeScript implementation of the TON (Text Object Notation) parser, serializer, and validator.
 
@@ -96,15 +96,15 @@ MIT License - Copyright © 2024 DevPossible, LLC
 
 Contributions are welcome! Please feel free to submit a Pull Request.
 
-- **Repository**: https://github.com/DevPossible/DevPossible.Ton
-- **Issues**: https://github.com/DevPossible/DevPossible.Ton/issues
-- **Pull Requests**: https://github.com/DevPossible/DevPossible.Ton/pulls
+- **Repository**: https://github.com/DevPossible/devpossible-ton
+- **Issues**: https://github.com/DevPossible/devpossible-ton/issues
+- **Pull Requests**: https://github.com/DevPossible/devpossible-ton/pulls
 
 ## Support
 
 **DevPossible, LLC**
 - **Email**: support@devpossible.com
-- **GitHub**: https://github.com/DevPossible/DevPossible.Ton
+- **GitHub**: https://github.com/DevPossible/devpossible-ton
 - **Documentation**: https://tonspec.com
 
 ---

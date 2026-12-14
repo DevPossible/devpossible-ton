@@ -1,7 +1,7 @@
 {
   "name": "@devpossible/ton",
   "version": "0.2.0-alpha.1",
-  "description": "JavaScript library for parsing, validating, and serializing TON (Text Object Notation) files. Full specification at https://tonspec.com. ALPHA RELEASE: Core functionality is complete but API may change before stable 1.0 release.",
+  "description": "Parse, validate and serialize TON (Text Object Notation) documents in JavaScript and TypeScript. Format specification at https://tonspec.com.",
   "type": "module",
   "main": "dist/index.cjs",
   "module": "dist/index.esm.js",

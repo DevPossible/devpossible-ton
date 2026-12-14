@@ -1,5 +1,7 @@
 # DevPossible.Ton Roadmap
 
+> Historical plan from October 2025. See the [1.0.0 release notes](docs/releases/1.0.0.md) for the shipped libraries.
+
 **Version**: 1.0.0-alpha  
 **Last Updated**: October 2025  
 **Developed by DevPossible, LLC**

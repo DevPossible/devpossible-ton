@@ -10,7 +10,7 @@
     <Company>DevPossible, LLC</Company>
     <Product>DevPossible.Ton</Product>
     <Copyright>Copyright © 2024 DevPossible, LLC. All rights reserved.</Copyright>
-    <Description>A robust parser and serializer library for the TON (Text Object Notation) file format with schema validation support. Full specification at https://tonspec.com. ALPHA RELEASE: Core functionality is complete but API may change before stable 1.0 release.</Description>
+    <Description>Parse, serialize and validate TON (Text Object Notation) documents in .NET. Format specification at https://tonspec.com.</Description>
     <PackageTags>ton;tonspec;parser;serializer;validation;schema;configuration</PackageTags>
     <RepositoryUrl>https://github.com/DevPossible/devpossible-ton</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

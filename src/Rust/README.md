@@ -1,6 +1,11 @@
 # devpossible-ton
 
-Native Rust support for TON. This alpha crate requires Rust 1.85 or newer.
+Native Rust support for TON. This crate requires Rust 1.85 or newer.
+
+```sh
+cargo add devpossible-ton@=1.0.0
+```
+
 To use the local checkout, add the crate to your application’s Cargo.toml and
 adjust the path to point at this directory.
 
@@ -46,7 +51,7 @@ assert_eq!(doc.serialize(), "{ ports = [80, 443] }");
 # Ok::<(), devpossible_ton::ParseError>(())
 ```
 
-## Alpha scope
+## Supported features and limits
 
 * Objects support class names, instance IDs and child objects. Other values
   include arrays, strings, integer and finite floating point numbers, booleans,
@@ -60,7 +65,7 @@ assert_eq!(doc.serialize(), "{ ports = [80, 443] }");
   `min`, `max`, `range`, `minLength`, `maxLength`, `minCount` and `maxCount`.
   External schemas are never fetched. Unsupported schema syntax returns a parse
   error. Defaults, conditional validation, regex patterns and named enum
-  declarations are outside this alpha subset.
+  declarations are unsupported.
 * `to_json` omits headers, schemas, comments and hints. It converts undefined
   to null, enum tokens to arrays and GUIDs to strings. The keys `_className`,
   `_instanceId` and `_children` carry metadata when present and take precedence

@@ -177,7 +177,7 @@ MIT License - Copyright © 2024 DevPossible, LLC
 
 **DevPossible, LLC**
 Email: support@devpossible.com
-GitHub: https://github.com/DevPossible/DevPossible.Ton
+GitHub: https://github.com/DevPossible/devpossible-ton
 
 ---
 

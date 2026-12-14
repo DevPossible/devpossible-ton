@@ -1,6 +1,6 @@
 # TON libraries
 
-Text Object Notation (TON) supports comments, typed values and embedded validation rules. See the [format specification](https://tonspec.com). These libraries are in alpha. The guides describe this checkout, which includes changes beyond the registry releases.
+Text Object Notation (TON) supports comments, typed values and embedded validation rules. See the [format specification](https://tonspec.com). See the [1.0.0 release notes](docs/releases/1.0.0.md) for installation commands and migration guidance.
 
 | Runtime | Package or module | Reject duplicate keys for LDL |
 | --- | --- | --- |
@@ -10,9 +10,9 @@ Text Object Notation (TON) supports comments, typed values and embedded validati
 | [Go](src/Go/) | `github.com/DevPossible/devpossible-ton/src/Go` | `ton.ParseOptions{Strict: true}` |
 | [Rust](src/Rust/) | crate `devpossible-ton` | `devpossible_ton::parse_strict` |
 
-Use the local path instructions for Go and Rust until the [native releases](docs/native-releases.md) are published. Default parsing retains the last duplicate value. Write TON assignments with `=`. Quoted JSON members using `:` are accepted for interchange.
+Default parsing retains the last duplicate value. Write TON assignments with `=`. Quoted JSON members using `:` are accepted for interchange.
 
-For edits, retain the parsed document, apply the edit and validate before serializing. Comments can move to the top in source order. A JSON projection can discard comments and schemas. Keep normative LDL rules in fields and expect edits to affect raw hashes. See the [alpha review](docs/review.md) for remaining differences.
+For edits, retain the parsed document, apply the edit and validate before serializing. Comments can move to the top in source order. A JSON projection can discard comments and schemas. Keep normative LDL rules in fields and expect edits to affect raw hashes. See the [cross-language review](docs/review.md) for remaining differences.
 
 The API guide below covers .NET. The [build instructions](#building-from-source) apply to all five libraries.
 
@@ -40,7 +40,7 @@ The API guide below covers .NET. The [build instructions](#building-from-source)
 ## Features
 
 ✨ **Core Features**
-- 📖 **Full TON Specification Support** - Complete implementation of the [TON file format](https://tonspec.com)
+- 📖 **TON format** - Parse and serialize TON documents. See the [runtime differences](docs/review.md) for supported schema rules.
 - 🔍 **Robust Parser** - Recursive descent parser with comprehensive error reporting
 - ✅ **Schema Validation** - Built-in validation with custom rules and constraints
 - 📝 **Flexible Serialization** - Multiple output formats with customizable options

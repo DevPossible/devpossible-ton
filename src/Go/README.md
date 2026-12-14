@@ -3,7 +3,13 @@
 The `ton` package parses, edits, formats and validates Text Object Notation.
 It requires Go 1.22 or newer and uses only the standard library.
 
-## Use the local alpha
+## Install
+
+```sh
+go get github.com/DevPossible/devpossible-ton/src/Go@v1.0.0
+```
+
+## Use a local checkout
 
 From another Go module, point a local replacement at this checkout. Adjust
 the relative path for your project.

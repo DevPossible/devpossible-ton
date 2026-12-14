@@ -85,7 +85,7 @@ if (validation.IsValid)
 
 Default document serialization retains embedded schemas and writes comments in source order before the document. Comment positions and whitespace can change. Set `PreserveComments = false` when parsing or serializing to omit comments, or `IncludeSchema = false` to omit schema definitions. Use `TonFormatter.FormatString` for edits that need to retain the header and undefined properties as well. Compact serialization intentionally omits some values.
 
-Call `Validate()` after parsing. Validation can apply schema defaults to missing fields. Set `ApplyDefaults = false` on the parse options to prevent this. External schema paths are metadata only. Supply a trusted `TonSchemaCollection` explicitly for external rules. The alpha validator supports a subset of schema rules.
+Call `Validate()` after parsing. Validation can apply schema defaults to missing fields. Set `ApplyDefaults = false` on the parse options to prevent this. External schema paths are metadata only. Supply a trusted `TonSchemaCollection` explicitly for external rules. The validator supports a subset of schema rules.
 
 ### Schema Validation
 
