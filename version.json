@@ -1,5 +1,5 @@
 {
-  "library_version": "0.2.0-alpha.1",
+  "library_version": "1.0.0",
   "ton_spec_version": "1.0",
   "description": "Centralized version file for all DevPossible.Ton packages. library_version is for the package, ton_spec_version is for the TON file format specification."
 }

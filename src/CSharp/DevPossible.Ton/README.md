@@ -22,7 +22,7 @@ Install-Package DevPossible.Ton
 ### Via PackageReference
 
 ```xml
-<PackageReference Include="DevPossible.Ton" Version="0.2.0-alpha.1" />
+<PackageReference Include="DevPossible.Ton" Version="1.0.0" />
 ```
 
 ## Quick Start
