@@ -82,7 +82,7 @@ function ConvertFrom-Ton {
     $doc = '{ id = "tie" }' | ConvertFrom-Ton -Strict
     #>
     [CmdletBinding()]
-    [OutputType([TonDocument])]
+    [OutputType([DevPossible.Ton.TonDocument])]
     param(
         [Parameter(Mandatory, Position = 0, ValueFromPipeline)]
         [string]$InputObject,
@@ -107,7 +107,7 @@ function Import-Ton {
     Import-Ton -LiteralPath './settings[1].ton' -Strict
     #>
     [CmdletBinding()]
-    [OutputType([TonDocument])]
+    [OutputType([DevPossible.Ton.TonDocument])]
     param(
         [Parameter(Mandatory, Position = 0, ValueFromPipeline)]
         [Alias('Path')]
