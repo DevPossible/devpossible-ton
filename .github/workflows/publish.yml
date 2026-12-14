@@ -164,8 +164,19 @@ jobs:
         if: matrix.language == 'Python'
         with:
           python-version: '3.12'
-      - if: matrix.language == 'Python'
-        run: python -m pip install twine
+      - name: Validate the tagged Python distributions before granting registry access
+        if: matrix.language == 'Python'
+        id: python
+        shell: pwsh
+        run: |
+          $release = ./scripts/Test-ReleaseTag.ps1 -Tag $env:RELEASE_TAG
+          ./publish.ps1 -Language Python -SkipBuild -DryRun
+          $base = ".dist/$env:RELEASE_SHA/devpossible_ton-$($release.PythonVersion)"
+          python -m pip install twine
+          if ($LASTEXITCODE) { throw 'Twine installation failed.' }
+          python -m twine check --strict "$base-py3-none-any.whl" "$base.tar.gz"
+          if ($LASTEXITCODE) { throw 'Python package check failed.' }
+          "base=$base" >> $env:GITHUB_OUTPUT
       - name: Publish NuGet package
         if: matrix.language == 'CSharp'
         shell: pwsh
@@ -182,8 +193,30 @@ jobs:
         if: matrix.language == 'Python'
         shell: pwsh
         env:
-          PYPI_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
-        run: ./publish.ps1 -Language Python -SkipBuild -Force
+          DIST_BASE: ${{ steps.python.outputs.base }}
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
+        run: |
+          if (!$env:TWINE_PASSWORD) { throw 'Missing PyPI credential.' }
+          foreach ($suffix in '-py3-none-any.whl', '.tar.gz') {
+            $file = "$env:DIST_BASE$suffix"
+            Write-Host "Uploading $file"
+            # Keep verbose responses in memory. Only emit fixed diagnostic messages.
+            $result = python -m twine upload --non-interactive --disable-progress-bar --verbose --repository-url https://upload.pypi.org/legacy/ $file 2>&1
+            if ($LASTEXITCODE) {
+              $message = ($result -join ' ') -replace '\s+', ' '
+              $reason = switch -Regex ($message) {
+                'previously used|already been used|file-name-reuse|file.name.reuse|filename-or-contents-already-exists' { 'PyPI reserves a previously used filename.'; break }
+                'file already exists|already exists.*hash' { 'PyPI already has this distribution.'; break }
+                'invalid.*metadata|invalid.*classifier|invalid.*distribution' { 'PyPI rejected the distribution metadata.'; break }
+                'description failed to render' { 'PyPI could not render the description.'; break }
+                '401 Unauthorized|403 Forbidden' { 'PyPI denied upload access.'; break }
+                'HTTPError: (\d{3})' { "PyPI returned HTTP $($Matches[1])."; break }
+                default { 'Twine upload failed.' }
+              }
+              throw "$file failed. $reason"
+            }
+          }
       - name: Confirm Cargo produces the verified crate before granting registry access
         if: matrix.language == 'Rust'
         env:
