@@ -2,7 +2,7 @@ name: Build and Test
 
 on:
   push:
-    branches: [ main, dev ]
+    branches: [ main, dev, 'feat/**' ]
   pull_request:
     branches: [ main, dev ]
 
@@ -75,3 +75,16 @@ jobs:
         run: ./pack.ps1
       - name: Verify the checkout is unchanged
         run: git diff --exit-code HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ton-${{ github.sha }}
+          path: |
+            .dist/${{ github.sha }}/SHA256SUMS
+            .dist/${{ github.sha }}/DevPossible.Ton.*.nupkg
+            .dist/${{ github.sha }}/powershell/*.nupkg
+          if-no-files-found: error
+          include-hidden-files: true
+
+  powershell:
+    needs: validate
+    uses: ./.github/workflows/powershell.yml

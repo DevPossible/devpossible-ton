@@ -1,0 +1,33 @@
+name: PowerShell package tests
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  pester:
+    name: Pester
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ton-${{ github.sha }}
+          path: .dist/${{ github.sha }}/
+      - name: Install the pinned test dependency
+        shell: pwsh
+        run: |
+          if (!(Get-Module -ListAvailable Pester | Where-Object Version -EQ '5.7.1')) {
+            Install-PSResource Pester -Version 5.7.1 -Repository PSGallery -TrustRepository -Scope CurrentUser -ErrorAction Stop
+          }
+      - name: Test the packaged module and check coverage
+        shell: pwsh
+        run: ./scripts/Test-TonModule.ps1 -Directory ".dist/$env:GITHUB_SHA"

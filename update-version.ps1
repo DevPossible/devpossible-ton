@@ -32,7 +32,9 @@ function Get-TonVersion([string]$Value) {
         $py += @{alpha='a'; beta='b'; rc='rc'}[$Matches.stage]
         $py += if ($Matches.seq) { $Matches.seq } else { '0' }
     }
-    [PSCustomObject]@{ Version = $Value; PythonVersion = $py }
+    # Gallery labels use alpha1, beta1 and rc1 instead of dotted suffixes.
+    $gallery = $Value -replace '-(alpha|beta|rc)\.', '-$1'
+    [PSCustomObject]@{ Version = $Value; PythonVersion = $py; GalleryVersion = $gallery }
 }
 
 function Assert-TonVersion([string]$Path, [string]$Actual, [string]$Expected) {

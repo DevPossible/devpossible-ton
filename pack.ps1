@@ -34,7 +34,7 @@ try {
     $tarball = "devpossible-ton-$($versions.Version).tgz"
     $wheel = "devpossible_ton-$($versions.PythonVersion)-py3-none-any.whl"
     $sdist = "devpossible_ton-$($versions.PythonVersion).tar.gz"
-    $files = @($nuget, $tarball, $wheel, $sdist)
+    $files = @($nuget, $tarball, $wheel, $sdist, "powershell/DevPossible.Ton.$($versions.GalleryVersion).nupkg")
     $languages = Get-TonLanguage All
     if ('Go' -in $languages) { $files += 'go-source.zip' }
     if ('Rust' -in $languages) {
@@ -57,6 +57,7 @@ try {
 
     $stage = (New-Item -ItemType Directory -Path ".dist/.pack-$([guid]::NewGuid())" -Force).FullName
     Copy-Item -LiteralPath "src/CSharp/DevPossible.Ton/bin/Release/$nuget" -Destination $stage
+    & ./scripts/Pack-TonModule.ps1 -Directory $stage
     foreach ($package in $wheel, $sdist) {
         Copy-Item -LiteralPath "src/Python/devpossible_ton/dist/$package" -Destination $stage
     }
