@@ -57,11 +57,14 @@ function Assert-ReleaseFailure {
 }
 
 function Assert-PackageRelease {
-    param([string]$Channel, [string]$Version, [string]$PythonVersion, [string]$Previous)
+    param([string]$Channel, [string]$Version, [string]$PythonVersion, [string]$GalleryVersion, [string]$Previous)
     $null = & ./update-version.ps1 -Channel $Channel
     $checked = & ./update-version.ps1 -Check -FromCommits -CompareTo $Previous
     if ($checked.Version -cne $Version -or $checked.PythonVersion -cne $PythonVersion) {
         throw "Expected $Version and Python $PythonVersion, got $($checked.Version) and $($checked.PythonVersion)."
+    }
+    if ($checked.GalleryVersion -cne $GalleryVersion) {
+        throw "Expected Gallery version $GalleryVersion, got $($checked.GalleryVersion)."
     }
     $script:checks++
 }
@@ -102,11 +105,11 @@ function Test-PackageSynchronization {
         Copy-Item -LiteralPath (Join-Path $source "../$file") -Destination $destination
     }
     $before = (Get-FileHash -LiteralPath $config).Hash
-    Assert-PackageRelease -Channel alpha -Version '0.2.0-alpha.1' -PythonVersion '0.2.0a1' -Previous '0.1.8'
+    Assert-PackageRelease -Channel alpha -Version '0.2.0-alpha.1' -PythonVersion '0.2.0a1' -GalleryVersion '0.2.0-alpha1' -Previous '0.1.8'
     Assert-PackageFailure -Files $files -Options @{ Version = '9.9.9' } -Pattern 'commit history'
-    Assert-PackageRelease -Channel beta -Version '0.2.0-beta.1' -PythonVersion '0.2.0b1' -Previous '0.2.0-alpha.1'
-    Assert-PackageRelease -Channel rc -Version '0.2.0-rc.1' -PythonVersion '0.2.0rc1' -Previous '0.2.0-beta.1'
-    Assert-PackageRelease -Channel stable -Version '0.2.0' -PythonVersion '0.2.0' -Previous '0.2.0-rc.1'
+    Assert-PackageRelease -Channel beta -Version '0.2.0-beta.1' -PythonVersion '0.2.0b1' -GalleryVersion '0.2.0-beta1' -Previous '0.2.0-alpha.1'
+    Assert-PackageRelease -Channel rc -Version '0.2.0-rc.1' -PythonVersion '0.2.0rc1' -GalleryVersion '0.2.0-rc1' -Previous '0.2.0-beta.1'
+    Assert-PackageRelease -Channel stable -Version '0.2.0' -PythonVersion '0.2.0' -GalleryVersion '0.2.0' -Previous '0.2.0-rc.1'
 
     # Fail after npm has updated its two files. Rollback must restore all
     # nine inputs, including the malformed lockfile supplied here.

@@ -54,10 +54,26 @@ After committing, run `./pack.ps1` on the clean release candidate. Recheck the p
 
 ## Workflow gates
 
-- `build.yml` runs repository checks on pushes and pull requests to `main` and `dev`. `version-check.yml` checks history, validates package versions and runs isolated Git regression tests. A development branch can retain the last tagged version until the release is prepared.
+- `build.yml` runs repository checks on pushes to `feat/**`, `main` and `dev` and pull requests to `main` and `dev`. `version-check.yml` checks history, validates package versions and runs isolated Git regression tests. A development branch can retain the last tagged version until the release is prepared.
 - `publish.yml` runs on a pushed root version tag. The commit must already be on `main`. Preserve release ancestry when merging. A squash or rebase changes the tested commit identity. Recalculate and retest if history changes.
 - The tag must agree with the calculated version and all package metadata. The workflow builds and checks the tagged commit once and passes those archives to the publishing job. Python 3.8 through 3.11 must pass alongside the full Python 3.12 build.
-- Uploads cover NuGet, npm, PyPI and crates.io. npm uses `next` for prerelease versions. The GitHub release uses the existing tag after all four uploads succeed. Versions beginning with `0.` or containing a prerelease label are marked as GitHub prereleases. Go distribution uses a matching subdirectory tag.
+- Uploads cover NuGet, npm, PyPI and crates.io, plus the PowerShell Gallery on stable tags. npm uses `next` for prerelease versions. The GitHub release uses the existing tag after all selected uploads succeed. Versions beginning with `0.` or containing a prerelease label are marked as GitHub prereleases. Go distribution uses a matching subdirectory tag.
+
+## PowerShell Gallery
+
+[TON-9](https://devpossible.atlassian.net/browse/TON-9) packages the [PowerShell module](src/PowerShell/DevPossible.Ton/) from the .NET assembly in the verified NuGet package. Packaging needs `Compress-PSResource` from Microsoft.PowerShell.PSResourceGet. The generated module manifest uses the root package version. Preview labels such as `alpha.1` become `alpha1` in the staged manifest. Only stable releases upload to the Gallery.
+
+The module and NuGet packages share a filename but target different registries. The Gallery package lives under `powershell/` in the checked artifact. Both Windows and Linux verify its SHA-256, compare the DLL to NuGet, load the packaged module in a fresh process and run Pester 5.7.1. Zero tests, skips, failures or module coverage below 80% block publication.
+
+To check an existing clean package run from PowerShell with Pester 5.7.1 installed, use
+
+```powershell
+$dist = ".dist/$(git rev-parse HEAD)"
+./scripts/Test-TonModule.ps1 -Directory $dist
+./scripts/Publish-TonModule.ps1 -Directory $dist -WhatIf
+```
+
+Before the first stable tag, set `PSGALLERY_API_KEY` as a TON GitHub Actions secret with permission to publish `DevPossible.Ton`. Only the Gallery upload step receives it. `Publish-PSResource -NupkgPath` sends the tested archive without rebuilding. For recovery, check the [Gallery](https://www.powershellgallery.com/packages/DevPossible.Ton) and select `PowerShell` for a missing upload from the original failed run. To roll back a consumer, pin a known working module version and restart PowerShell before loading a different DLL.
 
 ## Credentials and recovery
 

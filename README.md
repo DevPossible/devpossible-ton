@@ -5,6 +5,7 @@ Text Object Notation (TON) supports comments, typed values and embedded validati
 | Runtime | Package or module | Reject duplicate keys for LDL |
 | --- | --- | --- |
 | [C#](src/CSharp/DevPossible.Ton/) | NuGet `DevPossible.Ton` | `TonParseOptions.Strict` |
+| [PowerShell 7.2+](src/PowerShell/DevPossible.Ton/) | Gallery module `DevPossible.Ton` | `Import-Ton -Strict` or `ConvertFrom-Ton -Strict` |
 | [JavaScript and TypeScript](src/JavaScript/devpossible-ton/) | npm `@devpossible/ton` | `new TonParser({ strictDuplicateKeys: true })` |
 | [Python](src/Python/devpossible_ton/) | PyPI `devpossible-ton` | `TonParseOptions(strict_mode=True)` |
 | [Go](src/Go/) | `github.com/DevPossible/devpossible-ton/src/Go` | `ton.ParseOptions{Strict: true}` |
@@ -14,7 +15,7 @@ Default parsing retains the last duplicate value. Write TON assignments with `=`
 
 For edits, retain the parsed document, apply the edit and validate before serializing. Comments can move to the top in source order. A JSON projection can discard comments and schemas. Keep normative LDL rules in fields and expect edits to affect raw hashes. See the [cross-language review](docs/review.md) for remaining differences.
 
-The API guide below covers .NET. The [build instructions](#building-from-source) apply to all five libraries.
+The API guide below covers .NET. The [PowerShell module](src/PowerShell/DevPossible.Ton/) uses the same parser and bundles the assembly. See [package verification](CI-CD.md#powershell-gallery) for the Pester checks.
 
 ## Table of Contents
 

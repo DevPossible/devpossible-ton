@@ -31,3 +31,6 @@ jobs:
       - name: Test the packaged module and check coverage
         shell: pwsh
         run: ./scripts/Test-TonModule.ps1 -Directory ".dist/$env:GITHUB_SHA"
+      - name: Check Gallery artifact selection without publishing
+        shell: pwsh
+        run: ./scripts/Publish-TonModule.ps1 -Directory ".dist/$env:GITHUB_SHA" -WhatIf

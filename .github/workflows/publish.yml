@@ -13,7 +13,7 @@ on:
         description: Failed registry upload to retry
         required: true
         type: choice
-        options: [Rust, CSharp, JavaScript, Python]
+        options: [Rust, CSharp, JavaScript, Python, PowerShell]
       numbered_wheel:
         description: Publish only wheel build 1 when PyPI has reserved both original filenames
         type: boolean
@@ -88,6 +88,10 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
 
+  powershell:
+    needs: verify
+    uses: ./.github/workflows/powershell.yml
+
   recover:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -107,7 +111,7 @@ jobs:
           LANGUAGE: ${{ inputs.language }}
         run: |
           [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
-          [[ "$LANGUAGE" =~ ^(Rust|CSharp|JavaScript|Python)$ ]]
+          [[ "$LANGUAGE" =~ ^(Rust|CSharp|JavaScript|Python|PowerShell)$ ]]
           api="repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN"
           run=$(gh api "$api")
           jq -e --arg repo "$GITHUB_REPOSITORY" '
@@ -122,10 +126,11 @@ jobs:
           echo "languages=$(jq -cn --arg language "$LANGUAGE" '[$language]')" >> "$GITHUB_OUTPUT"
 
   publish:
-    needs: [verify, python-compatibility, recover]
+    needs: [verify, python-compatibility, powershell, recover]
     if: >-
       !cancelled() && (needs.recover.result == 'success' ||
-      (needs.verify.result == 'success' && needs.python-compatibility.result == 'success'))
+      (needs.verify.result == 'success' && needs.python-compatibility.result == 'success' &&
+      needs.powershell.result == 'success'))
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -136,7 +141,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: ${{ fromJSON(needs.recover.outputs.languages || '["CSharp","JavaScript","Python","Rust"]') }}
+        language: >-
+          ${{ fromJSON(needs.recover.outputs.languages ||
+          (contains(github.ref_name, '-') && '["CSharp","JavaScript","Python","Rust"]') ||
+          '["CSharp","JavaScript","Python","Rust","PowerShell"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -237,6 +245,12 @@ jobs:
             wheel.sha256
           include-hidden-files: true
           if-no-files-found: error
+      - name: Publish the Pester-tested Gallery package
+        if: matrix.language == 'PowerShell'
+        shell: pwsh
+        env:
+          PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+        run: ./scripts/Publish-TonModule.ps1 -Directory ".dist/$env:RELEASE_SHA"
       - name: Publish NuGet package
         if: matrix.language == 'CSharp'
         shell: pwsh
@@ -304,7 +318,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Create GitHub release after all four registry uploads succeed
+      - name: Create GitHub release after all registry uploads succeed
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -319,5 +333,8 @@ jobs:
             "https://pypi.org/project/devpossible-ton/$env:PYTHON_VERSION/"
             "https://crates.io/crates/devpossible-ton/$env:VERSION"
             "https://pkg.go.dev/github.com/DevPossible/devpossible-ton/src/Go@v$env:VERSION"
+            if (!$env:VERSION.Contains('-')) {
+              "https://www.powershellgallery.com/packages/DevPossible.Ton/$env:VERSION"
+            }
           )
           gh release create "v$env:VERSION" --verify-tag --repo $env:GITHUB_REPOSITORY --title "Release $env:VERSION" --notes ($links -join [Environment]::NewLine) @flags
