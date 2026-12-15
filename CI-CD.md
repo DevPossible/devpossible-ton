@@ -67,7 +67,6 @@ Before the first release:
 
 1. Sign in to the Visual Studio Marketplace as an owner of the `DevPossible` publisher.
 2. Under Trusted Publishing, create a policy for GitHub Actions with owner `DevPossible`, repository `devpossible-ton`, workflow `extension.yml` and environment `vscode-marketplace`. No secret or variable is needed.
-3. Create the `devpossible` namespace on open-vsx.org and set the `OPEN_VSX_TOKEN` secret in the `open-vsx` environment.
 
 ## PowerShell Gallery
 

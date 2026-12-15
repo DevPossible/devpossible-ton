@@ -75,24 +75,3 @@ jobs:
           name: vsix
       # Trusted publishing: the Marketplace policy names this repository, workflow file and environment.
       - run: src/JavaScript/devpossible-ton-vscode/node_modules/.bin/vsce publish --oidc --packagePath devpossible-ton-vscode.vsix
-
-  open-vsx:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/extension-v')
-    runs-on: ubuntu-latest
-    environment: open-vsx
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22.x'
-      - run: npm ci
-        working-directory: src/JavaScript/devpossible-ton-vscode
-      - uses: actions/download-artifact@v4
-        with:
-          name: vsix
-      - run: src/JavaScript/devpossible-ton-vscode/node_modules/.bin/ovsx publish devpossible-ton-vscode.vsix
-        env:
-          OVSX_PAT: ${{ secrets.OPEN_VSX_TOKEN }}
