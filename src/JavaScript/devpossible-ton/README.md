@@ -80,6 +80,13 @@ const formatted = TonFormatter.formatString(input, TonFormatStyle.Pretty);
 await writeFile('config.formatted.ton', formatted, 'utf8');
 ```
 
+## Editor tooling
+
+`parseSyntax(text)` returns an error-tolerant syntax tree with a source range on every node,
+and keeps reading after an error. `formatPreserving(text)` changes only the whitespace, so
+comments, number formats and strings stay as written; it returns a document with syntax
+errors unchanged. `TonParser` remains the authority on whether a document is valid.
+
 ## API Reference
 
 ### Core Classes

@@ -65,6 +65,26 @@ export interface Token {
   raw?: string;
 }
 
+/** A token with its half-open source range, for editors and other tooling. */
+export interface SpannedToken extends Token {
+  start: number;
+  end: number;
+  /** Stands in for a literal that failed to scan, such as an unterminated string. */
+  broken?: boolean;
+}
+
+export interface LexicalError {
+  message: string;
+  start: number;
+  end: number;
+}
+
+export interface TolerantTokens {
+  tokens: SpannedToken[];
+  comments: { start: number; end: number }[];
+  errors: LexicalError[];
+}
+
 export class TonLexer {
   private input: string;
   private position: number = 0;
@@ -73,6 +93,7 @@ export class TonLexer {
   private tokens: Token[] = [];
 
   readonly comments: string[] = [];
+  private commentRanges: { start: number; end: number }[] = [];
   schemaStart?: number;
 
   constructor(input: string, private readonly allowComments = true) {
@@ -92,6 +113,58 @@ export class TonLexer {
 
     this.tokens.push(this.createToken(TokenType.EndOfFile, null));
     return this.tokens;
+  }
+
+  /**
+   * Tokenizes the whole input, recording each token's source range. A lexical error is
+   * collected and scanning resumes after it, where tokenize() would stop.
+   */
+  public tokenizeTolerant(): TolerantTokens {
+    const tokens: SpannedToken[] = [];
+    const errors: LexicalError[] = [];
+    while (!this.isAtEnd()) {
+      const { position } = this;
+      try {
+        this.skipWhitespaceAndComments();
+      } catch (error) {
+        // Only an unterminated block comment reaches here: the rest of the input is inside it.
+        errors.push(this.lexicalError(error, this.position > position ? position : this.position, this.input.length));
+        this.position = this.input.length;
+        break;
+      }
+      if (this.isAtEnd()) break;
+
+      const start = this.position;
+      const startLine = this.line;
+      const startColumn = this.column;
+      try {
+        const token = this.nextToken();
+        if (token) tokens.push({ ...token, start, end: this.position });
+      } catch (error) {
+        // Resume on the next line after a broken literal, otherwise on the next character.
+        this.position = start;
+        this.line = startLine;
+        this.column = startColumn;
+        const quoted = /["'`]/.test(this.peek());
+        do this.advance();
+        while (quoted && !this.isAtEnd() && this.peek() !== '\n' && this.peek() !== '\r');
+        errors.push(this.lexicalError(error, start, this.position));
+        // Keep a value in place of a broken string so what follows it still reads normally.
+        if (quoted) {
+          tokens.push({
+            type: TokenType.String, value: '', line: startLine, column: startColumn,
+            start, end: this.position, broken: true
+          });
+        }
+      }
+    }
+    tokens.push({ ...this.createToken(TokenType.EndOfFile, null), start: this.input.length, end: this.input.length });
+    return { tokens, comments: this.commentRanges, errors };
+  }
+
+  private lexicalError(error: unknown, start: number, end: number): LexicalError {
+    if (!(error instanceof TonParseError)) throw error;
+    return { message: error.message.replace(/^Parse error at line \d+, column \d+: /, ''), start, end };
   }
 
   public nextToken(): Token | null {
@@ -660,6 +733,7 @@ export class TonLexer {
         } else {
           this.skipBlockComment();
         }
+        this.commentRanges.push({ start, end: this.position });
         // The schema text, including its comments, is retained separately.
         if (this.schemaStart === undefined) this.comments.push(this.input.slice(start, this.position));
       } else {

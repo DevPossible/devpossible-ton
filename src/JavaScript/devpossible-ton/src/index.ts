@@ -6,7 +6,11 @@
  */
 
 // Export lexer
-export { TonLexer, Token, TokenType } from './lexer/TonLexer';
+export { TonLexer, Token, TokenType, SpannedToken, LexicalError, TolerantTokens } from './lexer/TonLexer';
+
+// Export the syntax tree and layout-only formatter for editor tooling
+export * from './syntax/TonSyntaxTree';
+export { formatPreserving, PreservingFormatOptions } from './syntax/formatPreserving';
 
 // Export parser
 export { TonParser } from './parser/TonParser';
