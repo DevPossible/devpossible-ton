@@ -59,6 +59,16 @@ After committing, run `./pack.ps1` on the clean release candidate. Recheck the p
 - The tag must agree with the calculated version and all package metadata. The workflow builds and checks the tagged commit once and passes those archives to the publishing job. Python 3.8 through 3.11 must pass alongside the full Python 3.12 build.
 - Uploads cover NuGet, npm, PyPI and crates.io, plus the PowerShell Gallery on stable tags. npm uses `next` for prerelease versions. The GitHub release uses the existing tag after all selected uploads succeed. Versions beginning with `0.` or containing a prerelease label are marked as GitHub prereleases. Go distribution uses a matching subdirectory tag.
 
+## VS Code extension
+
+[TON-10](https://devpossible.atlassian.net/browse/TON-10) adds `extension.yml`, separate from the library release. It tests the [extension](src/JavaScript/devpossible-ton-vscode/) in desktop VS Code and VS Code for the Web and packages the `.vsix`. The extension has its own version. Publish it by setting `version` in its `package.json` and pushing `extension-v<version>` on a commit on `main`. The tag cannot start with `v`, which would start a library release.
+
+Before the first release:
+
+1. Sign in to the Visual Studio Marketplace as an owner of the `DevPossible` publisher.
+2. Under Trusted Publishing, create a policy for GitHub Actions with owner `DevPossible`, repository `devpossible-ton`, workflow `extension.yml` and environment `vscode-marketplace`. No secret or variable is needed.
+3. Create the `devpossible` namespace on open-vsx.org and set the `OPEN_VSX_TOKEN` secret in the `open-vsx` environment.
+
 ## PowerShell Gallery
 
 [TON-9](https://devpossible.atlassian.net/browse/TON-9) packages the [PowerShell module](src/PowerShell/DevPossible.Ton/) from the .NET assembly in the verified NuGet package. Packaging needs PowerShell 7.2 or later and Microsoft.PowerShell.PSResourceGet with `Compress-PSResource` and `Publish-PSResource -NupkgPath`. Install the tooling with `Install-Module Microsoft.PowerShell.PSResourceGet -Scope CurrentUser` if these commands are missing. Consumers only need PowerShell 7.2 or later. The generated module manifest uses the root package version. Preview labels such as `alpha.1` become `alpha1` in the staged manifest. Only stable releases upload to the Gallery.

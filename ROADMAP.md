@@ -83,7 +83,7 @@
 ### Planned Features
 
 #### IDE Support
-- [ ] Visual Studio Code extension
+- [x] [Visual Studio Code extension](src/JavaScript/devpossible-ton-vscode/) (built, not yet published)
   - Syntax highlighting for .ton files
   - IntelliSense support
   - Code snippets

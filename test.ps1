@@ -51,6 +51,10 @@ function Invoke-TonTest {
             if ($FailFast) { $flags += '--bail' }
             if ($detailed) { $flags += '--verbose' }
             Invoke-TonCommand npm $flags
+            # The VS Code extension has unit tests only here; its editor run is in extension.yml.
+            if ($Tier -ne 'Integration' -and !$Filter) {
+                Invoke-TonCommand npm @('--prefix', 'src/JavaScript/devpossible-ton-vscode', 'test')
+            }
         }
         Python {
             $flags = @('-m', 'pytest')

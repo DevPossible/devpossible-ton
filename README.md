@@ -1043,6 +1043,11 @@ All implementations provide detailed error information including:
 - **`TonValidationRuleType`** - Types of validation rules
 - **`TonFormatStyle`** - Formatting styles (Compact, Pretty)
 
+## VS Code extension
+
+[TON (Text Object Notation)](src/JavaScript/devpossible-ton-vscode/) adds highlighting,
+schema validation, completion, formatting and more for `.ton` files.
+
 ## Building from Source
 
 Use PowerShell 7, .NET SDK 8, Node.js 22.13 or newer with npm, Python 3.12, Go 1.22 or newer and Rust 1.85 or newer with rustfmt and Clippy. From the repository root run

@@ -62,6 +62,7 @@ try {
             }
             JavaScript {
                 Invoke-TonCommand npm @('--prefix', 'src/JavaScript/devpossible-ton', 'ci')
+                Invoke-TonCommand npm @('--prefix', 'src/JavaScript/devpossible-ton-vscode', 'ci')
             }
             Python {
                 $venv = Get-TonPythonPath

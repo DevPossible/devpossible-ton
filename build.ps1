@@ -61,6 +61,7 @@ try {
                 $prefix = 'src/JavaScript/devpossible-ton'
                 if ($Lint) { Invoke-TonCommand npm @('--prefix', $prefix, 'run', 'lint') }
                 Invoke-TonCommand npm @('--prefix', $prefix, 'run', 'build')
+                Invoke-TonCommand npm @('--prefix', 'src/JavaScript/devpossible-ton-vscode', 'run', 'build')
             }
             Python {
                 Push-Location -LiteralPath 'src/Python/devpossible_ton'
