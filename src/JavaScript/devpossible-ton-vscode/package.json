@@ -146,7 +146,7 @@
     "test": "npm run check && jest",
     "test:e2e": "npm run build && node tests/e2e/run.mjs",
     "test:web": "npm run build && node tests/e2e/run-web.mjs",
-    "package": "npm run check && node esbuild.mjs --production && vsce package --no-dependencies -o ../../../.dist/devpossible-ton-vscode.vsix",
+    "package": "npm run check && node -e \"require('fs').mkdirSync('../../../.dist', { recursive: true })\" && node esbuild.mjs --production && vsce package --no-dependencies -o ../../../.dist/devpossible-ton-vscode.vsix",
     "vscode:prepublish": "node esbuild.mjs --production"
   },
   "devDependencies": {
