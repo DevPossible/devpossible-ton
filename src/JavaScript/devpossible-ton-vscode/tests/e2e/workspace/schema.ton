@@ -1,0 +1,5 @@
+#! {(person)
+    /name = string(required),
+    /role = enum:role
+}
+#! enum(role) [dev, lead]

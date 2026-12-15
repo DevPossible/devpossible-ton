@@ -1,0 +1,167 @@
+{
+  "name": "devpossible-ton",
+  "displayName": "TON (Text Object Notation)",
+  "description": "Highlighting, validation, completion, formatting and more for TON (Text Object Notation) .ton files.",
+  "version": "0.1.0",
+  "publisher": "devpossible",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "homepage": "https://tonspec.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DevPossible/devpossible-ton.git",
+    "directory": "src/JavaScript/devpossible-ton-vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/DevPossible/devpossible-ton/issues"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Formatters",
+    "Snippets"
+  ],
+  "keywords": [
+    "ton",
+    "tonspec",
+    "text object notation",
+    "schema",
+    "configuration"
+  ],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./dist/node/extension.js",
+  "browser": "./dist/web/extension.js",
+  "capabilities": {
+    "virtualWorkspaces": true,
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "ton",
+        "aliases": [
+          "TON (Text Object Notation)",
+          "ton"
+        ],
+        "extensions": [
+          ".ton"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./images/file-light.svg",
+          "dark": "./images/file-dark.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "ton",
+        "scopeName": "source.ton",
+        "path": "./syntaxes/ton.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "ton",
+        "path": "./snippets/ton.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[ton]": {
+        "editor.insertSpaces": true,
+        "editor.tabSize": 4,
+        "editor.semanticHighlighting.enabled": true
+      }
+    },
+    "configuration": {
+      "title": "TON",
+      "properties": {
+        "ton.validate.enable": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Report syntax and schema problems."
+        },
+        "ton.schemas": {
+          "type": "object",
+          "default": {},
+          "scope": "resource",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "markdownDescription": "Schema files for documents without `@schemaFile`. Keys are schema paths relative to the workspace folder; values are glob patterns, for example `{ \"schemas/user.ton\": \"data/users/*.ton\" }`."
+        },
+        "ton.format.maxLineLength": {
+          "type": "number",
+          "default": 100,
+          "minimum": 20,
+          "scope": "resource",
+          "description": "Format Document breaks a one-line object or array that is longer than this."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "ton.convertToJson",
+        "title": "Convert to JSON",
+        "category": "TON"
+      },
+      {
+        "command": "ton.convertFromJson",
+        "title": "Convert JSON to TON",
+        "category": "TON"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "ton.convertToJson",
+          "when": "editorLangId == ton"
+        },
+        {
+          "command": "ton.convertFromJson",
+          "when": "editorLangId == json || editorLangId == jsonc"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit -p .",
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "test": "npm run check && jest",
+    "test:e2e": "npm run build && node tests/e2e/run.mjs",
+    "test:web": "npm run build && node tests/e2e/run-web.mjs",
+    "package": "npm run check && node esbuild.mjs --production && vsce package --no-dependencies -o ../../../.dist/devpossible-ton-vscode.vsix",
+    "vscode:prepublish": "node esbuild.mjs --production"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.20.8",
+    "@types/vscode": "1.90",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/test-web": "^0.0.81",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "jest": "^29.7.0",
+    "ovsx": "^1.5.0",
+    "ts-jest": "^29.4.15",
+    "typescript": "^5.9.3",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.4.1"
+  }
+}

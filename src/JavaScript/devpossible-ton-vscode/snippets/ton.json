@@ -1,0 +1,47 @@
+{
+  "Header": {
+    "prefix": "header",
+    "body": ["#@ tonVersion = '1'"],
+    "description": "Document header"
+  },
+  "Header with schema file": {
+    "prefix": "schemafile",
+    "body": ["#@ tonVersion = '1', @schemaFile = '${1:schema.ton}'"],
+    "description": "Document header that names a schema file"
+  },
+  "Object": {
+    "prefix": "object",
+    "body": ["{", "\t${1:name} = ${2:'value'}", "}"],
+    "description": "Object"
+  },
+  "Typed object": {
+    "prefix": "class",
+    "body": ["{(${1:className})", "\t${2:name} = ${3:'value'}", "}"],
+    "description": "Object with a class name"
+  },
+  "Array of objects": {
+    "prefix": "objectarray",
+    "body": ["${1:items} = [", "\t{(${2:item}) ${3:name} = ${4:'value'} }", "]"],
+    "description": "Array of typed objects"
+  },
+  "Multi-line string": {
+    "prefix": "multiline",
+    "body": ["\"\"\"", "${1}", "\"\"\""],
+    "description": "Triple-quoted string"
+  },
+  "Schema": {
+    "prefix": "schema",
+    "body": ["#! {(${1:className})", "\t/${2:name} = ${3|string,int,float,boolean,guid,date,object,array|}(${4:required})", "}"],
+    "description": "Schema for a class"
+  },
+  "Enum": {
+    "prefix": "enum",
+    "body": ["#! enum(${1:name}) [${2:first}, ${3:second}]"],
+    "description": "Enum declaration"
+  },
+  "Enum set": {
+    "prefix": "enumset",
+    "body": ["#! enumSet(${1:name}) [${2:first}, ${3:second}]"],
+    "description": "Enum set declaration"
+  }
+}

@@ -1,0 +1,213 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "TON",
+  "scopeName": "source.ton",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#header" },
+    { "include": "#enum-declaration" },
+    { "include": "#schema" },
+    { "include": "#data" }
+  ],
+  "repository": {
+    "data": {
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#class" },
+        { "include": "#property" },
+        { "include": "#value" }
+      ]
+    },
+    "value": {
+      "patterns": [
+        { "include": "#strings" },
+        { "include": "#guid" },
+        { "include": "#numbers" },
+        { "include": "#constants" },
+        { "include": "#enum-value" },
+        { "include": "#hints" },
+        { "include": "#punctuation" }
+      ]
+    },
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-slash.ton", "begin": "//", "end": "$" },
+        { "name": "comment.block.ton", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "header": {
+      "match": "(#@)",
+      "captures": { "1": { "name": "keyword.control.directive.header.ton" } }
+    },
+    "class": {
+      "match": "(\\()\\s*([A-Za-z_][\\w-]*)\\s*(?:(#)\\s*(\\d+)\\s*)?(\\))",
+      "captures": {
+        "1": { "name": "punctuation.definition.class.begin.ton" },
+        "2": { "name": "entity.name.type.class.ton" },
+        "3": { "name": "keyword.operator.count.ton" },
+        "4": { "name": "constant.numeric.integer.ton" },
+        "5": { "name": "punctuation.definition.class.end.ton" }
+      }
+    },
+    "property": {
+      "patterns": [
+        {
+          "match": "(@?)(\\b\\w+)\\s*(?:(:)\\s*([A-Za-z_]\\w*)\\s*)?(?=[=:])",
+          "captures": {
+            "1": { "name": "punctuation.definition.directive.ton" },
+            "2": { "name": "variable.other.property.ton" },
+            "3": { "name": "punctuation.separator.type.ton" },
+            "4": { "name": "support.type.ton" }
+          }
+        },
+        {
+          "match": "(\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')\\s*(?=[=:])",
+          "captures": { "1": { "name": "variable.other.property.ton" } }
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.double.ton",
+          "begin": "\"\"\"",
+          "end": "\"\"\"",
+          "patterns": [{ "include": "#escapes" }]
+        },
+        {
+          "name": "string.quoted.triple.single.ton",
+          "begin": "'''",
+          "end": "'''",
+          "patterns": [{ "include": "#escapes" }]
+        },
+        {
+          "name": "string.quoted.double.ton",
+          "begin": "\"",
+          "end": "\"|$",
+          "patterns": [{ "include": "#escapes" }]
+        },
+        {
+          "name": "string.quoted.single.ton",
+          "begin": "'",
+          "end": "'",
+          "patterns": [{ "include": "#escapes" }]
+        },
+        {
+          "name": "string.quoted.other.template.ton",
+          "begin": "`",
+          "end": "`",
+          "patterns": [{ "include": "#escapes" }]
+        }
+      ]
+    },
+    "escapes": {
+      "patterns": [
+        { "name": "constant.character.escape.ton", "match": "\\\\(u[0-9A-Fa-f]{4}|.)" }
+      ]
+    },
+    "guid": {
+      "name": "constant.other.guid.ton",
+      "match": "\\{[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\\}|\\b[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\\b"
+    },
+    "numbers": {
+      "patterns": [
+        { "name": "constant.numeric.hex.ton", "match": "-?\\b0[xX][0-9A-Fa-f]+\\b" },
+        { "name": "constant.numeric.binary.ton", "match": "-?\\b0[bB][01]+\\b" },
+        { "name": "constant.numeric.decimal.ton", "match": "(?<![\\w.])-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?(?![\\w.])" }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        { "name": "constant.language.boolean.ton", "match": "\\b(true|false)\\b" },
+        { "name": "constant.language.null.ton", "match": "\\b(null|undefined)\\b" }
+      ]
+    },
+    "enum-value": {
+      "patterns": [
+        {
+          "match": "(\\|)(\\|)",
+          "captures": {
+            "1": { "name": "punctuation.definition.enum.ton" },
+            "2": { "name": "punctuation.definition.enum.ton" }
+          }
+        },
+        {
+          "match": "\\|(?:\\w+\\|)*\\w*",
+          "captures": {
+            "0": {
+              "patterns": [
+                { "name": "punctuation.definition.enum.ton", "match": "\\|" },
+                { "name": "variable.other.enummember.ton", "match": "\\w+" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "hints": {
+      "name": "keyword.operator.type-hint.ton",
+      "match": "[$%&^]"
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "keyword.operator.assignment.ton", "match": "=|:" },
+        { "name": "punctuation.separator.comma.ton", "match": "," },
+        { "name": "punctuation.definition.block.ton", "match": "[{}\\[\\]()]" }
+      ]
+    },
+    "enum-declaration": {
+      "begin": "(#!)\\s*(enumSet|enum)\\s*(\\()\\s*([\\w-]+)\\s*(\\))\\s*(\\[)",
+      "beginCaptures": {
+        "1": { "name": "keyword.control.directive.schema.ton" },
+        "2": { "name": "storage.type.enum.ton" },
+        "3": { "name": "punctuation.definition.block.ton" },
+        "4": { "name": "entity.name.type.enum.ton" },
+        "5": { "name": "punctuation.definition.block.ton" },
+        "6": { "name": "punctuation.definition.block.ton" }
+      },
+      "end": "\\]",
+      "endCaptures": { "0": { "name": "punctuation.definition.block.ton" } },
+      "patterns": [
+        { "include": "#comments" },
+        { "name": "variable.other.enummember.ton", "match": "[\\w-]+" },
+        { "include": "#punctuation" }
+      ]
+    },
+    "schema": {
+      "begin": "(#!)\\s*(\\{)",
+      "beginCaptures": {
+        "1": { "name": "keyword.control.directive.schema.ton" },
+        "2": { "name": "punctuation.definition.block.ton" }
+      },
+      "end": "\\}",
+      "endCaptures": { "0": { "name": "punctuation.definition.block.ton" } },
+      "patterns": [
+        { "name": "keyword.operator.wildcard.ton", "match": "/\\*(?=/)" },
+        { "include": "#comments" },
+        { "include": "#class" },
+        {
+          "match": "(/\\*(?=/))|(/)\\s*([\\w-]+)",
+          "captures": {
+            "1": { "name": "keyword.operator.wildcard.ton" },
+            "2": { "name": "punctuation.separator.path.ton" },
+            "3": { "name": "variable.other.property.ton" }
+          }
+        },
+        {
+          "match": "(enumSet|enum)\\s*(:)\\s*([\\w-]+)",
+          "captures": {
+            "1": { "name": "support.type.ton" },
+            "2": { "name": "punctuation.separator.type.ton" },
+            "3": { "name": "entity.name.type.enum.ton" }
+          }
+        },
+        { "name": "support.type.ton", "match": "\\b(string|int|float|number|boolean|guid|date|object|array|enum|enumSet)\\b" },
+        {
+          "name": "support.function.constraint.ton",
+          "match": "\\b(required|unique|sorted|nonEmpty|min|max|range|minLength|maxLength|minCount|maxCount)\\b"
+        },
+        { "include": "#value" }
+      ]
+    }
+  }
+}

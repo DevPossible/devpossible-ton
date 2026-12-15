@@ -1,0 +1,11 @@
+**
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE
+!language-configuration.json
+!dist/node/*.js
+!dist/web/*.js
+!syntaxes/**
+!snippets/**
+!images/**

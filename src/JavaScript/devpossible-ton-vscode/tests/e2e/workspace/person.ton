@@ -1,0 +1,5 @@
+#@ @schemaFile = 'schema.ton'
+{(person)
+name=5, // wrong type
+    role = |dev|
+}
